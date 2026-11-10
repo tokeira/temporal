@@ -372,7 +372,7 @@ func (p *clusterRouter) createCluster(t *testing.T, req clusterRequest) *Functio
 	}
 	opts = append(opts, req.clusterOpts...)
 
-	tbase.setupCluster(opts...)
+	tbase.setupCluster(false, opts...)
 	req.recordCreation(t)
 
 	return tbase

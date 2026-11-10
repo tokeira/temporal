@@ -206,26 +206,18 @@ func newConformanceCluster(
 	})
 	registerConformanceAuthorizationHost(host, namespaces)
 
-	// The standard onebox constructor applies the corpus-wide ClientSuiteLimit
-	// defaults while assembling its temporalImpl. Shape-2 bypasses that
-	// constructor, so deliver the four pending-command limits that the external
-	// server actually supports. Forwarding every onebox default would only
-	// generate unsupported-key noise for unrelated in-process service knobs.
-	clientSuiteLimitKeys := []dynamicconfig.Key{
-		dynamicconfig.NumPendingChildExecutionsLimitError.Key(),
-		dynamicconfig.NumPendingActivitiesLimitError.Key(),
-		dynamicconfig.NumPendingCancelRequestsLimitError.Key(),
-		dynamicconfig.NumPendingSignalsLimitError.Key(),
+	host.conformanceConfig = newConformanceDynamicConfigBridge(conformanceControlAddr(), addr)
+	host.conformanceConfig.suiteT = clusterConfig.conformanceSuiteT
+	// Harness settings are sent once and never cleared. Every cluster sends the same
+	// values to the one tokeirad, and a fresh cluster torn down at the end of its test
+	// must not clear them for pooled clusters that still serve tests.
+	host.conformanceConfig.applyHarness(t)
+	// Like onebox's global defaults, these outlive the test that created a pooled cluster.
+	for _, key := range conformanceConfigKeys(host.conformanceConfig.defaults) {
+		host.overrideDynamicConfigForClusterLifetime(key, host.conformanceConfig.defaults[key])
 	}
-	for _, key := range clientSuiteLimitKeys {
-		host.dcClient.PartialOverrideValue(key, defaultDynamicConfigOverrides[key])
-		host.conformanceCleanups = append(host.conformanceCleanups, deliverConformanceDynamicConfigOverride(t, key, defaultDynamicConfigOverrides[key]))
-	}
-	// Suite-scoped overrides remain independent of those corpus-wide defaults.
-	// Cleanup is tied to the suite's testing.T, preserving the ordinary onebox
-	// lifetime.
-	for key, value := range clusterConfig.DynamicConfigOverrides {
-		host.overrideDynamicConfigForTest(t, key, value)
+	for _, key := range conformanceConfigKeys(clusterConfig.DynamicConfigOverrides) {
+		host.overrideDynamicConfigForTest(t, key, clusterConfig.DynamicConfigOverrides[key])
 	}
 
 	// Tier-2 metrics bridge: when the harness exported tokeirad's /metrics address, install

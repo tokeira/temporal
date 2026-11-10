@@ -70,6 +70,7 @@ type (
 		FaultInjection            *config.FaultInjection
 		DCRedirectionPolicy       config.DCRedirectionPolicy
 		DynamicConfigOverrides    map[dynamicconfig.Key]any
+		conformanceSuiteT         *testing.T
 		EnableMTLS                bool
 		EnableMetricsCapture      bool
 		EnableHistoryTaskRecorder bool

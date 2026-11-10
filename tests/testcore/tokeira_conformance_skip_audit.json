@@ -1136,6 +1136,20 @@
           "source": "tests/task_queue_stats_test.go:189-197; tests/testcore/matching_behavior.go:39-73 @ v1.32.0"
         }
       ]
+    },
+    {
+      "decision_date": "2026-12-08",
+      "engine_commit": "f10700231d9b7e8777ca4fec0f2b3069475c681f",
+      "previous_fork_commit": "5d6ceeed1e560a4e2c6f39a7d0377ea3a95fcc58",
+      "entries": [
+        {
+          "previous_name": "TestWorkflowTaskTestSuite/TestWorkflowTaskHeartbeatingWithEmptyResult",
+          "action": "remove",
+          "current_names": [],
+          "reason": "The test relies on the harness's 5s history.workflowTaskHeartbeatTimeout. The bridge now sends every harness setting to tokeirad when the cluster starts, and the engine KEY_CLASSIFICATION marks the key Wired.",
+          "source": "tests/workflow_task_test.go; tests/testcore/dynamic_config_overrides.go @ v1.32.0"
+        }
+      ]
     }
   ]
 }

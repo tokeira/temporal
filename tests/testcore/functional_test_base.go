@@ -264,7 +264,7 @@ func (s *FunctionalTestBase) TearDownSuite() {
 func (s *FunctionalTestBase) SetupSuiteWithCluster(options ...TestClusterOption) {
 	// Reserve a slot from the dedicated test cluster pool.
 	testClusterRouter.dedicated.reserveSlot(s.T())
-	s.setupCluster(options...)
+	s.setupCluster(true, options...)
 	clusterRequest{
 		kind:              clusterKindDedicated,
 		dedicatedReason:   "legacy-suite",
@@ -272,7 +272,7 @@ func (s *FunctionalTestBase) SetupSuiteWithCluster(options ...TestClusterOption)
 	}.recordCreation(s.T())
 }
 
-func (s *FunctionalTestBase) setupCluster(options ...TestClusterOption) {
+func (s *FunctionalTestBase) setupCluster(suiteConfig bool, options ...TestClusterOption) {
 	params := ApplyTestClusterOptions(options)
 
 	// A custom logger supplied via WithClusterLogger takes precedence.
@@ -308,6 +308,10 @@ func (s *FunctionalTestBase) setupCluster(options ...TestClusterOption) {
 		EnableArchival:            params.EnableArchival,
 		AdditionalServerOptions:   params.AdditionalServerOptions,
 		WorkerConfig:              WorkerConfig{DisableWorker: !params.EnableWorkerService},
+	}
+
+	if suiteConfig {
+		s.testClusterConfig.conformanceSuiteT = s.T()
 	}
 
 	// Apply configuration for shared clusters.
@@ -358,6 +362,7 @@ func sharedClusterPersistence(defaults persistencetests.TestBaseOptions) persist
 func (s *FunctionalTestBase) SetupTest() {
 	s.maybeSkipForConformance()
 	s.checkTestShard()
+	s.testCluster.host.conformanceConfig.applySuite(s.T())
 	s.initAssertions()
 	s.setupSdk()
 	s.taskPoller = taskpoller.New(s.T(), s.FrontendClient(), s.Namespace().String())
@@ -399,8 +404,8 @@ func ApplyTestClusterOptions(options []TestClusterOption) testClusterParams {
 
 func (s *FunctionalTestBase) setupSdk() {
 	// Set URL template after httpAPAddress is set, see commonnexus.RouteCompletionCallback
-	s.OverrideDynamicConfig(
-		nexusoperations.CallbackURLTemplate,
+	s.testCluster.host.overrideHarnessDynamicConfig(s.T(),
+		nexusoperations.CallbackURLTemplate.Key(),
 		"http://"+s.HttpAPIAddress()+"/namespaces/{{.NamespaceName}}/nexus/callback")
 
 	clientOptions := sdkclient.Options{
@@ -688,13 +693,13 @@ func (s *FunctionalTestBase) GetNamespaceID(namespace string) string {
 func (s *FunctionalTestBase) RunTestWithMatchingBehavior(subtest func()) {
 	for _, behavior := range AllMatchingBehaviors() {
 		s.Run(behavior.Name(), func() {
-			s.OverrideDynamicConfig(dynamicconfig.MatchingForwarderMaxChildrenPerNode, 3)
+			s.testCluster.host.overrideHarnessDynamicConfig(s.T(), dynamicconfig.MatchingForwarderMaxChildrenPerNode.Key(), 3)
 			if behavior.ForceTaskForward || behavior.ForcePollForward {
-				s.OverrideDynamicConfig(dynamicconfig.MatchingNumTaskqueueReadPartitions, 13)
-				s.OverrideDynamicConfig(dynamicconfig.MatchingNumTaskqueueWritePartitions, 13)
+				s.testCluster.host.overrideHarnessDynamicConfig(s.T(), dynamicconfig.MatchingNumTaskqueueReadPartitions.Key(), 13)
+				s.testCluster.host.overrideHarnessDynamicConfig(s.T(), dynamicconfig.MatchingNumTaskqueueWritePartitions.Key(), 13)
 			} else {
-				s.OverrideDynamicConfig(dynamicconfig.MatchingNumTaskqueueReadPartitions, 1)
-				s.OverrideDynamicConfig(dynamicconfig.MatchingNumTaskqueueWritePartitions, 1)
+				s.testCluster.host.overrideHarnessDynamicConfig(s.T(), dynamicconfig.MatchingNumTaskqueueReadPartitions.Key(), 1)
+				s.testCluster.host.overrideHarnessDynamicConfig(s.T(), dynamicconfig.MatchingNumTaskqueueWritePartitions.Key(), 1)
 			}
 			behavior.InjectHooks(s)
 			subtest()
