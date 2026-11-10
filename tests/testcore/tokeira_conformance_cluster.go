@@ -567,13 +567,7 @@ func projectConformanceTaskQueueTasks(
 	if response == nil || batchSize <= 0 {
 		return &adminservice.GetTaskQueueTasksResponse{}
 	}
-	count := response.GetStats().GetApproximateBacklogCount()
-	if count < 0 {
-		count = 0
-	}
-	if count > int64(batchSize) {
-		count = int64(batchSize)
-	}
+	count := min(max(response.GetStats().GetApproximateBacklogCount(), 0), int64(batchSize))
 	tasks := make([]*persistencespb.AllocatedTaskInfo, int(count))
 	for i := range tasks {
 		// The active leaves only observe task presence/count. An empty shell is

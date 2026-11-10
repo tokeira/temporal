@@ -307,7 +307,7 @@ func listEntrypoints(addr string) ([]string, error) {
 	}
 
 	var names []string
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		line = strings.TrimSpace(line)
 		// Keep only top-level Test entrypoints; skip the trailing "ok ..."
 		// summary line and any Benchmark/Fuzz/Example names.
