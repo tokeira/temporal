@@ -104,6 +104,7 @@ type testOptions struct {
 }
 
 type dynamicConfigOverride struct {
+	harness bool
 	setting dynamicconfig.GenericSetting
 	value   any
 }
@@ -270,7 +271,11 @@ func NewEnv(t *testing.T, opts ...TestOption) *TestEnv {
 			if !canBeNamespaceScoped(override.setting.Precedence()) {
 				dedicatedGuard.record("global dynamic config used")
 			}
-			startupConfig[override.setting.Key()] = override.value
+			// Shape-2 applies harness settings below, so a refusal is reported once
+			// for the cluster instead of labelling this test.
+			if !override.harness || conformanceFrontendAddr() == "" {
+				startupConfig[override.setting.Key()] = override.value
+			}
 		}
 	}
 
@@ -358,8 +363,11 @@ func NewEnv(t *testing.T, opts ...TestOption) *TestEnv {
 	}
 
 	// For shared clusters, apply all dynamic config settings as overrides.
-	if !options.dedicatedCluster && len(options.dynamicConfigSettings) > 0 {
-		for _, override := range options.dynamicConfigSettings {
+	// Shape-2 sends harness settings through the harness path on any cluster.
+	for _, override := range options.dynamicConfigSettings {
+		if override.harness && conformanceFrontendAddr() != "" {
+			env.cluster.host.overrideHarnessDynamicConfig(t, override.setting.Key(), override.value)
+		} else if !options.dedicatedCluster {
 			env.OverrideDynamicConfig(override.setting, override.value)
 		}
 	}

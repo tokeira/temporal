@@ -67,16 +67,19 @@ func TestConformanceClusterOwnsClientsAndDefaultLifetime(t *testing.T) {
 	require.IsType(t, &conformanceHistoryClient{}, cluster.HistoryClient())
 	require.NotNil(t, cluster.ExecutionManager())
 	require.NotEmpty(t, cluster.ClusterName())
-	require.EqualValues(t, 4, calls.Load())
+	harness := len(cluster.host.conformanceConfig.defaults)
+	require.EqualValues(t, harness, calls.Load())
 	t.Run("test override", func(t *testing.T) {
 		cluster.host.overrideDynamicConfigForTest(t, dynamicconfig.EnableChasm.Key(), true)
 	})
-	require.EqualValues(t, 6, calls.Load())
+	require.EqualValues(t, harness+2, calls.Load())
+	// Harness settings stay with tokeirad: a fresh cluster torn down at the end of
+	// its test must not clear them for pooled clusters that still serve tests.
 	require.NoError(t, cluster.TearDownCluster())
-	require.EqualValues(t, 10, calls.Load())
+	require.EqualValues(t, harness+2, calls.Load())
 	require.Equal(t, connectivity.Shutdown, conn.GetState())
 	require.NoError(t, cluster.TearDownCluster())
-	require.EqualValues(t, 10, calls.Load())
+	require.EqualValues(t, harness+2, calls.Load())
 }
 
 func TestConformancePriorityObservationProjection(t *testing.T) {

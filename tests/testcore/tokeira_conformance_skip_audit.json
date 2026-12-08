@@ -1136,6 +1136,34 @@
           "source": "tests/task_queue_stats_test.go:189-197; tests/testcore/matching_behavior.go:39-73 @ v1.32.0"
         }
       ]
+    },
+    {
+      "decision_date": "2026-12-08",
+      "engine_commit": "f10700231d9b7e8777ca4fec0f2b3069475c681f",
+      "previous_fork_commit": "5d6ceeed1e560a4e2c6f39a7d0377ea3a95fcc58",
+      "entries": [
+        {
+          "previous_name": "TestWorkflowTaskTestSuite/TestWorkflowTaskHeartbeatingWithEmptyResult",
+          "action": "remove",
+          "current_names": [],
+          "reason": "The test relies on the harness's 5s history.workflowTaskHeartbeatTimeout. The bridge now sends every harness setting to tokeirad when the cluster starts, and the engine KEY_CLASSIFICATION marks the key Wired.",
+          "source": "tests/workflow_task_test.go; tests/testcore/dynamic_config_overrides.go @ v1.32.0"
+        }
+      ]
+    },
+    {
+      "decision_date": "2026-12-08",
+      "engine_commit": "f10700231d9b7e8777ca4fec0f2b3069475c681f",
+      "previous_fork_commit": "c43f28311c75aad89c85f5253da2935697abb131",
+      "entries": [
+        {
+          "previous_name": "TestEagerWorkflowTestSuite/TestEagerWorkflowStart_TerminateDuplicate",
+          "action": "remove",
+          "current_names": [],
+          "reason": "The test asks for a 0 history.workflowIdReuseMinimalInterval but does not need it: TERMINATE_IF_RUNNING becomes TERMINATE_EXISTING, and a restart sees the previous run's start time only when history.enableWorkflowIdReuseStartTimeValidation is on, which it is not by default. tokeirad refuses the KernelExcluded key, so the test runs labelled.",
+          "source": "tests/eager_workflow_start_test.go:200-216; common/enums/defaults.go:22-25; service/history/api/startworkflow/api.go:450; service/history/api/signalwithstartworkflow/signal_with_start_workflow.go:169; service/history/api/workflow_id_dedup.go:104-105,184-190; common/dynamicconfig/constants.go:3071-3075 @ v1.32.0"
+        }
+      ]
     }
   ]
 }
