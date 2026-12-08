@@ -1164,6 +1164,22 @@
           "source": "tests/eager_workflow_start_test.go:200-216; common/enums/defaults.go:22-25; service/history/api/startworkflow/api.go:450; service/history/api/signalwithstartworkflow/signal_with_start_workflow.go:169; service/history/api/workflow_id_dedup.go:104-105,184-190; common/dynamicconfig/constants.go:3071-3075 @ v1.32.0"
         }
       ]
+    },
+    {
+      "decision_date": "2026-12-08",
+      "engine_commit": "3faddcd9fe210e93444ed54be93dfbc19a768739",
+      "previous_fork_commit": "4d1a02dc122a3f5b4eec93530642d227e113a1f8",
+      "entries": [
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestScheduleCHASM/TestMigrationCallbackAttach"
+          ],
+          "reason": "Seeds a CHASM scheduler from V1 migration state through the internal SchedulerClient (CreateFromMigrationState) and reads it back through the same client; Tokeira serves schedules from its own store and has no internal scheduler service.",
+          "source": "tests/schedule_test.go:417, 3333 @ v1.32.0"
+        }
+      ]
     }
   ]
 }

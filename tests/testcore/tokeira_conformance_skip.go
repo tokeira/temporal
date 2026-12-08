@@ -152,6 +152,7 @@ var conformanceSkips = []conformanceSkip{
 	{nameContains: "TestScheduleV1/TestNextTimeCache", reason: "Reads or signals the internal temporal-sys-scheduler workflow, including history markers/NextTimeCache; Tokeira owns a native schedule store. (tests/schedule_test.go @ v1.32.0)"},
 	{nameContains: "TestScheduleV1/TestCreatesCHASMSentinel", reason: "Uses the internal SchedulerClient to inspect CHASM migration sentinels; Tokeira schedules have no Temporal entity-workflow/sentinel representation. (tests/schedule_test.go @ v1.32.0)"},
 	{nameContains: "TestScheduleV1/TestSkipsCHASMSentinelWhenDisabled", reason: "Uses the internal SchedulerClient to inspect CHASM migration sentinels; Tokeira schedules have no Temporal entity-workflow/sentinel representation. (tests/schedule_test.go @ v1.32.0)"},
+	{nameContains: "TestScheduleCHASM/TestMigrationCallbackAttach", reason: "Seeds a CHASM scheduler from V1 migration state through the internal SchedulerClient (CreateFromMigrationState) and reads it back through the same client; Tokeira serves schedules from its own store and has no internal scheduler service. (tests/schedule_test.go:417, 3333 @ v1.32.0)"},
 }
 
 // conformanceSkipReason returns the skip reason for a test name when one is
