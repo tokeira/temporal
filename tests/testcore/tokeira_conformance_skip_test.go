@@ -336,6 +336,86 @@ func TestConformanceSkipRegexp_ScheduleCHASMMigration(t *testing.T) {
 	}
 }
 
+// The 1.32 claim for workflow pause is the stock refusal and the validation
+// order. The seventeen pause tests that are new in v1.32.0 and both schedule
+// suites that pause scheduled workflows are skipped by exact name, while the
+// seven pause tests v1.31.0 shares keep running. TestPauseUnpauseWorkflowExecution
+// is the prefix of a skipped name, so it pins the segment-boundary match.
+func TestConformanceSkipRegexp_PauseOutsideClaim(t *testing.T) {
+	const suite = "TestPauseWorkflowExecutionSuite"
+	pattern := ConformanceSkipRegexp(suite)
+	if pattern == "" {
+		t.Fatalf("expected a skip regexp for %s", suite)
+	}
+
+	for _, leaf := range []string{
+		"TestPauseUnpauseWorkflowExecution_PendingWorkflowTaskAtPauseTime",
+		"TestPauseWorkflowExecution_StartedWorkflowTaskSurvivesPause",
+		"TestPauseWorkflowExecution_StartedWorkflowTaskTimesOutWhilePaused",
+		"TestPauseWorkflowExecution_StartedWorkflowTaskFailsWhilePaused",
+		"TestListWorkflowExecutionsPausedHasNoCloseTime",
+		"TestPauseDuringInFlightWorkflowTask",
+		"TestUpdateWorkflowWhilePaused",
+		"TestSignalWithStartWhilePaused",
+		"TestSignalBufferingOrderWhilePaused",
+		"TestPauseIdempotentSameRequestId",
+		"TestTerminateWhilePaused",
+		"TestPauseLatestRunEmptyRunId",
+		"TestRunTimeoutWhilePaused",
+		"TestExecutionTimeoutWhilePaused",
+		"TestCancelWhilePaused",
+		"TestResetWhilePaused",
+		"TestActivityRetryDeferredWhilePaused",
+	} {
+		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); !ok {
+			t.Errorf("expected %q in the skip registry", name)
+		}
+		if !matchesSkip(t, pattern, name) {
+			t.Errorf("expected %q to be skipped by %q", name, pattern)
+		}
+	}
+
+	for _, leaf := range []string{
+		"TestPauseUnpauseWorkflowExecution",
+		"TestPauseWorkflowAndActivity",
+		"TestPauseWorkflowExecutionAlreadyPaused",
+		"TestPauseWorkflowExecutionRequestValidation",
+		"TestQueryWorkflowWhenPaused",
+		"TestUnpauseWorkflowExecutionRequestValidation",
+		"TestUnpauseWorkflowKeepsActivityPaused",
+	} {
+		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); ok {
+			t.Errorf("did not expect %q in the skip registry", name)
+		}
+		if matchesSkip(t, pattern, name) {
+			t.Errorf("did not expect %q to be skipped by %q", name, pattern)
+		}
+	}
+
+	for _, entrypoint := range []string{
+		"TestScheduleV1WorkflowPauseInteraction",
+		"TestScheduleCHASMWorkflowPauseInteraction",
+	} {
+		if !matchesSkip(t, ConformanceSkipRegexp(entrypoint), entrypoint) {
+			t.Errorf("expected entrypoint %q to be skipped", entrypoint)
+		}
+		if _, ok := conformanceSkipReason(entrypoint + "/Overlap"); !ok {
+			t.Errorf("expected %q to be skipped through its entrypoint", entrypoint+"/Overlap")
+		}
+	}
+
+	for _, name := range []string{
+		"TestScheduleV1/TestBasics",
+		"TestScheduleCHASM/TestBasics",
+	} {
+		if _, ok := conformanceSkipReason(name); ok {
+			t.Errorf("did not expect %q in the skip registry", name)
+		}
+	}
+}
+
 func TestConformanceSkipRegexp_UnknownEntrypointIsEmpty(t *testing.T) {
 	if got := ConformanceSkipRegexp("TestNoSuchSuite"); got != "" {
 		t.Errorf("expected empty skip regexp for an unregistered entrypoint, got %q", got)

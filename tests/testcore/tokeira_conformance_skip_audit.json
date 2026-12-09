@@ -1180,6 +1180,48 @@
           "source": "tests/schedule_test.go:417, 3333 @ v1.32.0"
         }
       ]
+    },
+    {
+      "decision_date": "2026-12-09",
+      "engine_commit": "a9aef93ba66d1cafa91432e6bdf790c49a122d51",
+      "previous_fork_commit": "0adc686092498dae3d4b952ed16a8d19ec73c0b0",
+      "entries": [
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestPauseWorkflowExecutionSuite/TestPauseUnpauseWorkflowExecution_PendingWorkflowTaskAtPauseTime",
+            "TestPauseWorkflowExecutionSuite/TestPauseWorkflowExecution_StartedWorkflowTaskSurvivesPause",
+            "TestPauseWorkflowExecutionSuite/TestPauseWorkflowExecution_StartedWorkflowTaskTimesOutWhilePaused",
+            "TestPauseWorkflowExecutionSuite/TestPauseWorkflowExecution_StartedWorkflowTaskFailsWhilePaused",
+            "TestPauseWorkflowExecutionSuite/TestListWorkflowExecutionsPausedHasNoCloseTime",
+            "TestPauseWorkflowExecutionSuite/TestPauseDuringInFlightWorkflowTask",
+            "TestPauseWorkflowExecutionSuite/TestUpdateWorkflowWhilePaused",
+            "TestPauseWorkflowExecutionSuite/TestSignalWithStartWhilePaused",
+            "TestPauseWorkflowExecutionSuite/TestSignalBufferingOrderWhilePaused",
+            "TestPauseWorkflowExecutionSuite/TestPauseIdempotentSameRequestId",
+            "TestPauseWorkflowExecutionSuite/TestTerminateWhilePaused",
+            "TestPauseWorkflowExecutionSuite/TestPauseLatestRunEmptyRunId",
+            "TestPauseWorkflowExecutionSuite/TestRunTimeoutWhilePaused",
+            "TestPauseWorkflowExecutionSuite/TestExecutionTimeoutWhilePaused",
+            "TestPauseWorkflowExecutionSuite/TestCancelWhilePaused",
+            "TestPauseWorkflowExecutionSuite/TestResetWhilePaused",
+            "TestPauseWorkflowExecutionSuite/TestActivityRetryDeferredWhilePaused"
+          ],
+          "reason": "These tests exercise pause behaviour that is new in v1.32.0; Tokeira's 1.32 claim for workflow pause is the stock refusal (v1.32.0 ships frontend.WorkflowPauseEnabled off) and the validation order, and nothing more (v132-lifecycle-fidelity Req 11).",
+          "source": "tests/pause_workflow_execution_test.go; common/dynamicconfig/constants.go:3634-3638 @ v1.32.0"
+        },
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestScheduleV1WorkflowPauseInteraction",
+            "TestScheduleCHASMWorkflowPauseInteraction"
+          ],
+          "reason": "Both suites pause the workflows a schedule starts and check the schedule's overlap, unpause-recovery, continue-as-new and reset handling around them; they are new in v1.32.0, and Tokeira's 1.32 claim for workflow pause is the stock refusal and the validation order, and nothing more (v132-lifecycle-fidelity Req 11).",
+          "source": "tests/schedule_workflow_pause_interaction_test.go:76, 84 @ v1.32.0"
+        }
+      ]
     }
   ]
 }
