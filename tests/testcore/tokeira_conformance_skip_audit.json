@@ -1276,6 +1276,89 @@
           "source": "tests/schedule_test.go:412-424, 443, 1558-1672, 2615-2794, 2796-2859, 3169-3259, 3832-3954; chasm/lib/scheduler/scheduler.go:116; chasm/lib/scheduler/invoker_tasks.go:674; chasm/lib/scheduler/scheduler_tasks.go:308-311; service/frontend/workflow_handler.go:3874-3903, 4683-4696; common/dynamicconfig/constants.go:669-673, 3159-3163 @ v1.32.0"
         }
       ]
+    },
+    {
+      "decision_date": "2026-12-12",
+      "engine_commit": "07f1748962e7b1912a040bec28144a77d2c0d898",
+      "previous_fork_commit": "e5a7b2fa36fd9b3757872998716fcdefaf312a77",
+      "entries": [
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestTimeSkippingTestSuite/TestTimeSkipping_StartWorkflow_DCEnabled",
+            "TestTimeSkippingTestSuite/TestTimeSkipping_SignalWithStart_DCEnabled",
+            "TestTimeSkippingTestSuite/TestTimeSkipping_ExecuteMultiOperation_DCEnabled",
+            "TestTimeSkippingTestSuite/TestTimeSkipping_UpdateWorkflowOptions_DCEnabled",
+            "TestTimeSkippingTestSuite/TestTimeSkipping_ResetWithUpdateOptions",
+            "TestTimeSkippingTestSuite/TestTimeSkipping_TimerAndActivity",
+            "TestTimeSkippingTestSuite/TestTimeSkipping_ActivityRetryBackoff",
+            "TestTimeSkippingTestSuite/TestTimeSkipping_PendingSignalExternalBlocksSkip",
+            "TestTimeSkippingTestSuite/TestTimeSkipping_StartWithDelay",
+            "TestTimeSkippingTestSuite/TestTimeSkipping_CanceledTimerNotUsedAsSkipTarget",
+            "TestTimeSkippingTestSuite/TestWorkflowLifecycle_VirtualTimeContract",
+            "TestTimeSkippingTestSuite/TestTimeSkippingTransitionEventOrdersAfterOptionsUpdated",
+            "TestTimeSkippingTestSuite/TestTimeSkipping_Paused",
+            "TestTimeSkippingFastForwardFunctionalSuite/TestFastForward_WithActivity",
+            "TestTimeSkippingFastForwardFunctionalSuite/TestFastForward_PauseLifecycle",
+            "TestTimeSkippingFastForwardFunctionalSuite/TestFastForward_PollWakesOnCompletion",
+            "TestTimeSkippingFastForwardFunctionalSuite/TestFastForward_PollWakesAcrossContinueAsNew",
+            "TestTimeSkippingFastForwardFunctionalSuite/TestFastForward_DescribeFollowsChain",
+            "TestTimeSkippingFastForwardFunctionalSuite/TestFastForward_PollWakesOnWorkflowEnd",
+            "TestTimeSkippingFastForwardFunctionalSuite/TestFastForward_NoUserTimer",
+            "TestTimeSkippingFastForwardFunctionalSuite/TestFastForward_EqualsRunTimeout",
+            "TestTimeSkippingFastForwardFunctionalSuite/TestEventsOrderOfFastForwardTimerFiredDuringStartedWorkflowTask",
+            "TestTimeSkippingFastForwardFunctionalSuite/TestTimeSkipping_ExecutionTimeoutTimesOutIdleWorkflow",
+            "TestTimeSkippingPropagationTestSuite/TestTSPInChildWf_Basic",
+            "TestTimeSkippingPropagationTestSuite/TestTSPInChildWf_InheritsBudgetFreshCount",
+            "TestTimeSkippingPropagationTestSuite/TestTSPInChildWf_TwoChildren",
+            "TestTimeSkippingPropagationTestSuite/TestTSPInChildWf_ThreeGenerations",
+            "TestTimeSkippingPropagationTestSuite/TestTSPInChildWf_AdmissionTimestampsShifted",
+            "TestTimeSkippingPropagationTestSuite/TestTSPInReset",
+            "TestTimeSkippingPropagationTestSuite/TestTSPInCaN",
+            "TestTimeSkippingPropagationTestSuite/TestTSPInCaN_SkipSessionPropagated",
+            "TestTimeSkippingPropagationTestSuite/TestTSPInRetry",
+            "TestTimeSkippingPropagationTestSuite/TestTSPInCron",
+            "TestTimeSkippingPropagationTestSuite/TestTSPInCaN_BudgetCapOverChain",
+            "TestTimeSkippingPropagationTestSuite/TestTSPInChildWf_PropagationDisabled"
+          ],
+          "reason": "These tests enable per-run time skipping and expect a start, options update or reset to accept a time-skipping config. Tokeira keeps frontend.WorkflowTimeSkippingEnabled at its v1.32.0 default of false and takes no override.",
+          "source": "tests/timeskipping_test.go:74, 105, 137, 195, 288, 476, 536, 607, 723, 802, 925, 1235, 1280, 1370; tests/timeskipping_fast_forward_test.go:91, 225, 363, 474, 585, 663, 758, 812, 865; tests/timeskipping_propagation_test.go:103, 226, 355, 487, 658, 1084, 1228, 1324, 1437, 1575, 1710, 1836; service/frontend/workflow_handler.go:699-715, 862-864, 2363-2366, 2414-2422, 7096-7098; common/dynamicconfig/constants.go:3639-3643 @ v1.32.0"
+        },
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestWorkflowCompletionPaginationTestSuite/TestLargeMergedCompletion",
+            "TestWorkflowCompletionPaginationTestSuite/TestLargeMergedContinueAsNew",
+            "TestWorkflowCompletionPaginationTestSuite/TestBufferLostOnShardClose",
+            "TestWorkflowCompletionPaginationTestSuite/TestBufferOverflowFailsWorkflowTask",
+            "TestWorkflowCompletionPaginationTestSuite/TestOutOfOrderPagesReassemble",
+            "TestWorkflowCompletionPaginationTestSuite/TestResendAfterBufferLost",
+            "TestWorkflowCompletionPaginationTestSuite/TestBufferLimits/process_total_exhausted",
+            "TestWorkflowCompletionPaginationTestSuite/TestBufferLimits/namespace_share_exhausted",
+            "TestWorkflowCompletionPaginationTestSuite/TestBufferLimits/both_limits_sufficiently_large"
+          ],
+          "reason": "These tests enable workflow task completion pagination to exercise page buffering, merging, loss and size limits. Tokeira keeps history.enableWorkflowTaskCompletionPagination at its v1.32.0 default of false and takes no override.",
+          "source": "tests/workflow_completion_pagination_test.go:47-54, 148, 193, 233, 295-298, 326, 371, 421-448; service/history/api/respondworkflowtaskcompleted/api.go:833-840; common/dynamicconfig/constants.go:1808-1813 @ v1.32.0"
+        },
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestWorkerCommandsTaskSuite/TestDispatchCancelToWorker",
+            "TestWorkerCommandsTaskSuite/TestDispatchCancelOnWorkflowTermination",
+            "TestWorkerCommandsTaskSuite/TestDispatchCancelOnWorkflowReset",
+            "TestWorkerCommandsTaskSuite/TestDispatchCancelOnWorkflowTimeout",
+            "TestWorkerCommandsTaskSuite/TestDispatchCancelOnContinueAsNew",
+            "TestWorkerCommandsTaskSuite/TestPollWorkerCommandsWithDeploymentOptions",
+            "TestWorkerCommandsTaskSuite/TestPollWorkerCommandsWithWorkerVersionCapabilities",
+            "TestDispatchCancelToWorkerWithEagerActivity"
+          ],
+          "reason": "These tests enable activity cancellation through worker commands and expect a CancelActivity command on the worker's control queue. Tokeira keeps system.enableCancelActivityWorkerCommand at its v1.32.0 default of false and takes no override. The separate frontend.WorkerCommandsEnabled setting also defaults to false and stays off.",
+          "source": "tests/worker_commands_task_test.go:38, 182, 282, 403, 494, 614-617, 748, 787; service/history/workflow/mutable_state_impl.go:4674-4677; service/history/workflow/task_generator.go:583-586; service/frontend/namespace_handler.go:912; common/dynamicconfig/constants.go:208-212, 3622-3626 @ v1.32.0"
+        }
+      ]
     }
   ]
 }
