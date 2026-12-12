@@ -6,28 +6,40 @@ import (
 	"testing"
 )
 
-// matchesSkip mirrors `go test`'s positional skip matching: split the test
-// identifier and the skip pattern on unbracketed '/', and require each pattern
-// element to match the corresponding identifier element (extra pattern elements
-// past the identifier's depth are ignored). It lets the test assert which leaves
-// the generated regexp would skip without spawning a real `go test`.
+// matchesSkip mirrors Go's -skip for the registry's alternatives of anchored
+// paths. A partial match lets the parent run so Go can reach the named subtest.
 func matchesSkip(t *testing.T, pattern, name string) bool {
 	t.Helper()
 	if pattern == "" {
 		return false
 	}
-	pParts := strings.Split(pattern, "/")
 	nParts := strings.Split(name, "/")
-	for i, n := range nParts {
-		if i >= len(pParts) {
-			break
+paths:
+	for path := range strings.SplitSeq(pattern, "|") {
+		parts := strings.Split(path, "/")
+		if len(parts) > len(nParts) {
+			continue
 		}
-		re := regexp.MustCompile(pParts[i])
-		if !re.MatchString(n) {
-			return false
+		for i, part := range parts {
+			if !regexp.MustCompile(part).MatchString(nParts[i]) {
+				continue paths
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// matchesSkip treats a later full match as a skip; Go does too only while no
+// registered name sits beneath another, which this test keeps true.
+func TestConformanceSkipRegistry_NoNestedNames(t *testing.T) {
+	for _, outer := range conformanceSkips {
+		for _, inner := range conformanceSkips {
+			if strings.HasPrefix(inner.nameContains, outer.nameContains+"/") {
+				t.Errorf("%q is registered beneath %q; register only the outer name", inner.nameContains, outer.nameContains)
+			}
 		}
 	}
-	return true
 }
 
 func TestConformanceSkipRegexp_StandaloneActivity(t *testing.T) {
@@ -37,28 +49,275 @@ func TestConformanceSkipRegexp_StandaloneActivity(t *testing.T) {
 		t.Fatalf("expected a skip regexp for %s", suite)
 	}
 
-	skipped := []string{
-		suite + "/TestStart/RequestValidations/InputTooLarge",
-		suite + "/TestRequestCancel/RequestValidations/ReasonTooLong",
-		suite + "/TestTerminate/RequestValidations/ReasonTooLong",
-	}
-	for _, name := range skipped {
+	for _, leaf := range []string{
+		"TestStart/RequestValidations/InputTooLarge",
+		"TestRequestCancel/RequestValidations/ReasonTooLong",
+		"TestTerminate/RequestValidations/ReasonTooLong",
+		"TestListActivityExecutions/QueryPausedActivity",
+		"TestListActivityExecutions/ExecutionTimeTracksStartDelayUpdates",
+		"TestStartDelay/UpdateToZero_DispatchImmediately",
+		"TestStartDelay/UpdateLonger_ExtendsDispatch",
+		"TestStartDelay/UpdateShorter_ReducesDispatch",
+		"TestStartDelay/UpdatePastTime_DispatchesImmediately",
+		"TestStartDelay/UpdateAfterDispatch_Rejected",
+		"TestStartDelay/UpdateNegative_Rejected",
+		"TestStartDelay/UpdateUnrelatedField_ScheduleToCloseRespectsDelay",
+		"TestStartDelay/UpdateRestoreOriginal_RestoresStartDelay",
+		"TestStartDelay/UpdateRestoreOriginal_OnStartedActivity_LeavesStartDelayUnchanged",
+		"TestStartDelay/UpdateRestoreOriginal_OnRetryBackoff_LeavesStartDelayUnchanged",
+		"TestStartDelay/ResetRestoreOriginal_RestoresStartDelay",
+		"TestStartDelay/ResetRestoreOriginal_PreservesOriginalWallClockTarget",
+		"TestStartDelay/ResetRestoreOriginal_AfterDelayElapsed_DispatchesImmediately",
+		"TestStartDelay/ResetRestoreOriginal_OnStartedActivity_LeavesStartDelayUnchanged",
+		"TestStartDelay/ResetRestoreOriginal_OnRetryBackoff_LeavesStartDelayUnchanged",
+		"TestStartDelay/ResetRestoreOriginal_RecomputesScheduleToStartAndScheduleToClose",
+		"TestStartDelay/UpdateCamelCaseFieldMask_Rejected",
+		"TestStartDelay/UpdateStartDelay_ScheduleToStartReanchored",
+		"TestStartDelay/UpdateDuringRetryBackoff_DoesNotReapplyStartDelay",
+		"TestStartDelay/PauseDuringDelay_UnpauseHonorsWallClockTarget",
+		"TestStartDelay/ResetDuringDelay_HonorsRemainingStartDelay",
+		"TestStartDelay/ResetAfterFirstStart_ReportsResetDispatchTime",
+		"TestStartDelay/PauseDuringDelay_UnpauseAfterDelay_DispatchesImmediately",
+		"TestStartDelay/PausePostDispatch_NoStartDelayReapplied",
+		"TestStartDelay/PauseDuringDelay_ScheduleToStartReanchored",
+		"TestStartDelay/PauseDuringDelay_MultipleCyclesHonorWallClockTarget",
+		"TestStartDelay/UpdateWhilePaused_ShortensDispatch",
+		"TestStartDelay/UpdateWhilePaused_AfterWindow_ExtendsDispatch",
+		"TestStartDelay/UpdateWhilePaused_AfterWindow_RetractsDispatch",
+		"TestStartDelay/UpdateAfterWindow_NotPaused_Rejected",
+		"TestUpdateActivityExecutionOptions/InvalidArgument",
+		"TestUpdateActivityExecutionOptions/DuplicateRequestIDSucceeds",
+		"TestUpdateActivityExecutionOptions/ChangeRetryInterval",
+		"TestUpdateActivityExecutionOptions/ChangeRetryInterval_Consecutive",
+		"TestUpdateActivityExecutionOptions/UpdateUnrelatedField_PreservesNextRetryDelay",
+		"TestUpdateActivityExecutionOptions/UpdateRetryPolicy_PreservesEqualNextRetryDelay",
+		"TestUpdateActivityExecutionOptions/ChangeRetryInterval_WhileStarted",
+		"TestUpdateActivityExecutionOptions/UpdateStartedActivityKeepsOriginalTaskTokenUsable",
+		"TestUpdateActivityExecutionOptions/ClearRetryPolicyNormalizesToDefaultRetryPolicy",
+		"TestUpdateActivityExecutionOptions/ChangeScheduleToClose",
+		"TestUpdateActivityExecutionOptions/ChangeScheduleToClose_WhileStarted",
+		"TestUpdateActivityExecutionOptions/ChangeScheduleToCloseAndRetry",
+		"TestUpdateActivityExecutionOptions/ResetDefaultOptions",
+		"TestUpdateActivityExecutionOptions/ChangeScheduleToStart",
+		"TestUpdateActivityExecutionOptions/ChangeStartToClose",
+		"TestUpdateActivityExecutionOptions/ChangeTaskQueue_RedispatchesToNewQueue",
+		"TestUpdateActivityExecutionOptions/ChangeHeartbeatTimeout",
+		"TestUpdateActivityExecutionOptions/RejectInvalidMergedRetryPolicy",
+		"TestIDConflictPolicy/UseExisting/OnConflictOptions",
+	} {
+		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); !ok {
+			t.Errorf("expected %q in the skip registry", name)
+		}
 		if !matchesSkip(t, pattern, name) {
 			t.Errorf("expected %q to be skipped by %q", name, pattern)
 		}
 	}
 
-	// Sibling validations and happy paths must keep running.
-	kept := []string{
-		suite + "/TestStart/RequestValidations/RequestIDTooLong",
-		suite + "/TestStart/RequestValidations/IdentityTooLong",
-		suite + "/TestStart/RequestValidations/SearchAttributesInvalid",
-		suite + "/TestRequestCancel/RequestValidations/EmptyActivityID",
-		suite + "/TestTerminate/RequestValidations/ActivityIDTooLong",
-		suite + "/TestComplete/ByToken",
+	for _, method := range []string{
+		"TestPauseActivityExecution",
+		"TestUnpauseActivityExecution",
+		"TestResetActivityExecution",
+		"TestCallbacks",
+	} {
+		if _, ok := conformanceSkipReason(suite + "/" + method); !ok {
+			t.Errorf("method exclusion %q must still be enforced by NewEnv", method)
+		}
 	}
-	for _, name := range kept {
+
+	for _, leaf := range []string{
+		"TestStart/RequestValidations/RequestIDTooLong",
+		"TestStart/RequestValidations/IdentityTooLong",
+		"TestStart/RequestValidations/SearchAttributesInvalid",
+		"TestRequestCancel/RequestValidations/EmptyActivityID",
+		"TestTerminate/RequestValidations/ActivityIDTooLong",
+		"TestComplete/ByToken",
+		"TestCallbacksDisabled",
+		"TestCallbacksDisabled/StartWithCallbacksFails",
+		"TestCallbacksDisabled/OnConflictAttachCallbacksFails",
+		"TestIDConflictPolicy/UseExisting/SecondStartReturnsExistingRun",
+		"TestIDConflictPolicy/UseExisting/SecondStartWithSameRequestIdReturnsExistingRun",
+		"TestIDConflictPolicy/UseExisting/DoesNotApplyToCompletedActivity",
+		"TestStart/AttachLinksOnConflictUnionsLinks",
+		"TestStart/AttachLinksOnConflictStoresRawInput",
+		"TestDescribeActivityExecution/StartDelay",
+		"TestListActivityExecutions/QueryByActivityId",
+		"TestListActivityExecutions/QueryByActivityType",
+		"TestListActivityExecutions/QueryByExecutionStatus",
+		"TestListActivityExecutions/QueryByTaskQueue",
+		"TestListActivityExecutions/QueryByMultipleFields",
+		"TestListActivityExecutions/QueryByExecutionTime",
+		"TestListActivityExecutions/QueryByCustomSearchAttribute",
+		"TestListActivityExecutions/InvalidQuery",
+		"TestListActivityExecutions/InvalidSearchAttribute",
+		"TestListActivityExecutions/NamespaceNotFound",
+		"TestListActivityExecutions/ZeroPageSizeDefaultsToConfigMax",
+		"TestListActivityExecutions/ExceededPageSizeIsCapped",
+		"TestStartDelay/Dispatch",
+		"TestStartDelay/CompleteAfterDelay",
+		"TestStartDelay/ScheduleToStartTimeoutExtended",
+		"TestStartDelay/ScheduleToCloseTimeoutExtended",
+		"TestStartDelay/CancelDuringDelay",
+		"TestStartDelay/TerminateDuringDelay",
+		"TestStartDelay/RetryWithStartDelay",
+		"TestUpdateActivityExecutionOptions/NilRetryPolicyOnStartUsesDefaultRetryPolicy",
+	} {
+		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); ok {
+			t.Errorf("did not expect %q in the skip registry", name)
+		}
 		if matchesSkip(t, pattern, name) {
+			t.Errorf("did not expect %q to be skipped by %q", name, pattern)
+		}
+	}
+}
+
+func TestConformanceSkipRegexp_ActivityParity(t *testing.T) {
+	const suite = "TestActivityParityTestSuite"
+	pattern := ConformanceSkipRegexp(suite)
+	for _, leaf := range []string{
+		"TestCurrentRetryIntervalAndNextAttemptScheduleTime/PausedBeforeDispatch/StandaloneActivity",
+		"TestCurrentRetryIntervalAndNextAttemptScheduleTime/PausedAfterDispatch/StandaloneActivity",
+		"TestPauseRequestedAfterResetKeepPaused/StandaloneActivity",
+		"TestUnpauseWithoutPause/StandaloneActivity",
+		"TestCompleteByID/WhilePaused/StandaloneActivity",
+		"TestResetHeartbeatDetails/Keep/WhileScheduled/StandaloneActivity",
+		"TestResetHeartbeatDetails/Keep/WhileStarted/StandaloneActivity",
+		"TestResetHeartbeatDetails/Clear/WhileScheduled/StandaloneActivity",
+		"TestResetHeartbeatDetails/Clear/WhileStarted/StandaloneActivity",
+		"TestMetrics/Pause",
+		"TestMetrics/Unpause",
+		"TestMetrics/Reset",
+		"TestMetrics/UpdateOptions",
+		"TestOperatorMetricsPerActivityParity/Pause",
+		"TestOperatorMetricsPerActivityParity/Unpause",
+		"TestOperatorMetricsPerActivityParity/Reset",
+		"TestOperatorMetricsPerActivityParity/UpdateOptions",
+	} {
+		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); !ok {
+			t.Errorf("expected %q in the skip registry", name)
+		}
+		if !matchesSkip(t, pattern, name) {
+			t.Errorf("expected %q to be skipped by %q", name, pattern)
+		}
+	}
+
+	kept := []string{
+		"TestCurrentRetryIntervalAndNextAttemptScheduleTime/PausedBeforeDispatch/WorkflowActivity",
+		"TestCurrentRetryIntervalAndNextAttemptScheduleTime/PausedAfterDispatch/WorkflowActivity",
+		"TestPauseRequestedAfterResetKeepPaused/WorkflowActivity",
+		"TestUnpauseWithoutPause/WorkflowActivity",
+		"TestCompleteByID/WhilePaused/WorkflowActivity",
+		"TestResetHeartbeatDetails/Keep/WhileScheduled/WorkflowActivity",
+		"TestResetHeartbeatDetails/Keep/WhileStarted/WorkflowActivity",
+		"TestResetHeartbeatDetails/Clear/WhileScheduled/WorkflowActivity",
+		"TestResetHeartbeatDetails/Clear/WhileStarted/WorkflowActivity",
+		"TestNilFailureExhaustedClosesWithConsumableOutcome",
+		"TestCurrentRetryIntervalAndNextAttemptScheduleTime/StartDelayPending",
+		"TestScheduleToStartMetric/TaskQueueBreakdownEnabled/FirstAttempt",
+		"TestScheduleToStartMetric/TaskQueueBreakdownEnabled/RetryAttempt",
+		"TestScheduleToStartMetric/TaskQueueBreakdownDisabled/FirstAttempt",
+		"TestScheduleToStartMetric/TaskQueueBreakdownDisabled/RetryAttempt",
+		"TestMetrics/Success",
+		"TestMetrics/TerminalFailure",
+		"TestMetrics/Cancel",
+		"TestMetrics/TerminalTimeout",
+		"TestMetrics/RetryableTimeout",
+		"TestMetrics/RetryableTaskFailure",
+		"TestMetrics/RetryableTaskFailureWithHeartbeatDetails",
+		"TestMetrics/Heartbeat",
+		"TestMetrics/Terminate",
+	}
+	for _, scenario := range []string{
+		"TestDriversRecognizeTimeoutObservedBeforeWait",
+		"TestNonRetryableErrorTypes/StartToClose",
+		"TestNonRetryableErrorTypes/Heartbeat",
+		"TestRetryableServerFailureIsRetried",
+		"TestSyntheticFailuresHaveRetryParity/StartToCloseTimeout",
+		"TestSyntheticFailuresHaveRetryParity/HeartbeatTimeout",
+		"TestSyntheticFailuresHaveRetryParity/UnknownFailure",
+		"TestSyntheticFailuresHaveRetryParity/ScheduleToStartTimeout",
+		"TestSyntheticFailuresHaveRetryParity/ScheduleToCloseTimeout",
+		"TestTimeoutPreservesUnderlyingFailureCause/StartToClose",
+		"TestTimeoutPreservesUnderlyingFailureCause/Heartbeat",
+		"TestTimeoutPreservesUnderlyingFailureCause/ScheduleToClose",
+		"TestRetriedTimeoutDoesNotChainPriorFailure/StartToCloseElapses",
+		"TestRetriedTimeoutDoesNotChainPriorFailure/HeartbeatElapses",
+		"TestNilFailureIsRetryable",
+		"TestCurrentRetryIntervalAndNextAttemptScheduleTime/FirstAttemptRunning",
+		"TestCurrentRetryIntervalAndNextAttemptScheduleTime/BackingOff",
+		"TestCurrentRetryIntervalAndNextAttemptScheduleTime/NextRetryDelayOverride",
+		"TestCurrentRetryIntervalAndNextAttemptScheduleTime/RetryDue",
+		"TestCurrentRetryIntervalAndNextAttemptScheduleTime/RetryAttemptRunning",
+		"TestCurrentRetryIntervalAndNextAttemptScheduleTime/FinalAttemptRunning",
+		"TestCancel",
+		"TestRespondCanceledWithoutRequest",
+		"TestRespondCanceledByIDWithoutRequest",
+		"TestCompleteByID/BeforeStarted",
+		"TestLastHeartbeatDetailsPersistedOnAttemptFailure/RespondFailed",
+		"TestLastHeartbeatDetailsPersistedOnAttemptFailure/RespondFailedByID",
+		"TestRetryableFailureTruncation/RetryableAttemptFailure",
+		"TestRetryableFailureTruncation/FinalFailure",
+		"TestTerminalRetryState/NonRetryableFailure",
+		"TestTerminalRetryState/MaximumAttemptsReachedAfterFailure",
+		"TestTerminalRetryState/FailureRetryPreventedByScheduleToClose",
+		"TestTerminalRetryState/CancelRequestedBeforeFailure",
+		"TestTerminalRetryState/ScheduleToStartTimeout",
+		"TestTerminalRetryState/ScheduleToCloseTimeout",
+		"TestTerminalRetryState/MaximumAttemptsReachedAfterAttemptTimeout",
+		"TestTerminalRetryState/AttemptTimeoutRetryPreventedByScheduleToClose",
+		"TestTerminalRetryState/CancelRequestedBeforeAttemptTimeout",
+		"TestTerminalRetryState/CancelRequestedBeforeScheduleToCloseTimeout",
+	} {
+		kept = append(kept, scenario+"/StandaloneActivity", scenario+"/WorkflowActivity")
+	}
+	for _, leaf := range kept {
+		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); ok {
+			t.Errorf("did not expect %q in the skip registry", name)
+		}
+		if matchesSkip(t, pattern, name) {
+			t.Errorf("did not expect %q to be skipped by %q", name, pattern)
+		}
+	}
+}
+
+func TestConformanceSkipRegexp_StandaloneActivityBatchAndNexus(t *testing.T) {
+	for _, name := range []string{
+		"TestActivityAPIBatchCancelClientTestSuite/TestActivityBatchCancel_Success",
+		"TestActivityAPIBatchCancelClientTestSuite/TestActivityBatchCancel_TargetsRunningAndPaused",
+		"TestActivityAPIBatchDeleteClientTestSuite/TestActivityBatchDelete_Success",
+		"TestActivityAPIBatchDeleteClientTestSuite/TestActivityBatchDelete_IncludesNonRunning",
+		"TestActivityAPIBatchTerminateClientTestSuite/TestActivityBatchTerminate_Success",
+		"TestActivityAPIBatchTerminateClientTestSuite/TestActivityBatchTerminate_TargetExecutionTypeMismatch",
+		"TestActivityAPIBatchTerminateClientTestSuite/TestActivityBatchTerminate_NoMatchingActivitiesCompletes",
+		"TestActivityAPIBatchTerminateClientTestSuite/TestActivityBatchTerminate_TargetsRunningAndPaused",
+		"TestNexusWorkflowTestSuiteCHASM/TestNexusOperationAsyncStandaloneActivityCompletionBeforeStart",
+	} {
+		suite, _, _ := strings.Cut(name, "/")
+		if _, ok := conformanceSkipReason(name); !ok {
+			t.Errorf("expected %q in the skip registry", name)
+		}
+		if pattern := ConformanceSkipRegexp(suite); !matchesSkip(t, pattern, name) {
+			t.Errorf("expected %q to be skipped by %q", name, pattern)
+		}
+	}
+
+	for _, name := range []string{
+		"TestActivityAPIBatchTerminateClientTestSuite/TestBatchOperationsForStandaloneActivitiesDisabled",
+		"TestActivityAPIBatchTerminateClientTestSuite/TestBatchOperationsForStandaloneActivitiesDisabled/cancel",
+		"TestActivityAPIBatchTerminateClientTestSuite/TestBatchOperationsForStandaloneActivitiesDisabled/delete",
+		"TestActivityAPIBatchTerminateClientTestSuite/TestBatchOperationsForStandaloneActivitiesDisabled/terminate",
+		"TestActivityAPIBatchSecurityTestSuite/TestScheduleActivityOnPerNSTQ_Blocked",
+		"TestNexusWorkflowTestSuiteCHASM/TestNexusOperationStartsStandaloneActivityBidirectionalLinks",
+		"TestNexusWorkflowTestSuiteHSM/TestNexusOperationAsyncStandaloneActivityCompletionBeforeStart",
+	} {
+		suite, _, _ := strings.Cut(name, "/")
+		if _, ok := conformanceSkipReason(name); ok {
+			t.Errorf("did not expect %q in the skip registry", name)
+		}
+		if pattern := ConformanceSkipRegexp(suite); matchesSkip(t, pattern, name) {
 			t.Errorf("did not expect %q to be skipped by %q", name, pattern)
 		}
 	}
