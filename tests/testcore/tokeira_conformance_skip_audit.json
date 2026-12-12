@@ -1222,6 +1222,22 @@
           "source": "tests/schedule_workflow_pause_interaction_test.go:76, 84 @ v1.32.0"
         }
       ]
+    },
+    {
+      "decision_date": "2026-12-12",
+      "engine_commit": "f1962dff3972a7b5664e1ba41fccdfa5a8760eaf",
+      "previous_fork_commit": "ea0c40559494b694c98a2ea8ef06818efcfcaf62",
+      "entries": [
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestWorkflowResetTestSuite/TestRepeatedResets_FailedWorkflowDoesNotDoubleCountFailedMetric"
+          ],
+          "reason": "Counts Temporal's per-namespace workflow_failed metric through the metric capture; Tokeira emits no workflow-outcome counter, so the scrape-backed metrics bridge has nothing to replay and the capture stays empty. The reset behaviour itself runs in the suite's other tests (v132-lifecycle-fidelity Req 18.1).",
+          "source": "tests/workflow_reset_test.go:181-199 @ v1.32.0"
+        }
+      ]
     }
   ]
 }
