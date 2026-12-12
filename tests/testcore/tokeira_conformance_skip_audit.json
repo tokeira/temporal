@@ -1238,6 +1238,44 @@
           "source": "tests/workflow_reset_test.go:181-199 @ v1.32.0"
         }
       ]
+    },
+    {
+      "decision_date": "2026-12-12",
+      "engine_commit": "8408f5f8de59213af0fc4b082f6bd311fe6d3e32",
+      "previous_fork_commit": "990bb6fa035aca12df006d145175d7bffd2b512a",
+      "entries": [
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestScheduleCHASM/IdleClose/SingleDate",
+            "TestScheduleCHASM/IdleClose/MultiDate",
+            "TestScheduleCHASM/IdleClose/LimitedActions",
+            "TestScheduleCHASM/IdleClose/IntervalEndTime",
+            "TestScheduleCHASM/IdleClose/ManualOnly",
+            "TestScheduleCHASM/IdleClose/PauseDuringWindow",
+            "TestScheduleCHASM/IdleClose/BackfillBlocks",
+            "TestScheduleCHASM/PausedBehavior/DropsCatchup",
+            "TestScheduleCHASM/TestBufferOverrunDropsActions"
+          ],
+          "reason": "Shrink the CHASM scheduler's idle time to 3 s, or its buffer to 2 actions, through scheduler.tweakables, then wait for the schedule to close or to drop an action. Tokeira keeps configuration constant and takes no scheduler.tweakables override, so neither happens within the wait.",
+          "source": "tests/schedule_test.go:142-146, 161-168, 424, 429-442, 640-681, 4181-4219, 4863-5066; chasm/lib/scheduler/config.go:16, 20, 59-62, 90, 94 @ v1.32.0"
+        },
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestScheduleCHASM/TestCreatesWorkflowSentinel",
+            "TestScheduleCHASM/TestPatchRejectsExcessBackfillers",
+            "TestScheduleCHASM/TestResetWithAdditionalCallback_HSMCallbacks",
+            "TestScheduleCHASM/TestResetWithAdditionalCallback_ChasmCallbacks",
+            "TestScheduleCHASM/TestScheduledWorkflowContinueAsNewCompletion",
+            "TestScheduleCHASM/TestUpdateScheduleMemo"
+          ],
+          "reason": "Exercise what only the CHASM scheduler does: start a sentinel workflow that reserves the schedule's ID, refuse a 101st concurrent backfill, attach a completion callback to each workflow it starts, and replace a schedule's memo. The suite reaches the CHASM scheduler through the chasm-scheduler experiment, which frontend.allowedExperiments enables for no namespace by default. v1.32.0's default workflow-backed scheduler does none of these, and answers a memo update with FailedPrecondition; Tokeira does as that scheduler does.",
+          "source": "tests/schedule_test.go:412-424, 443, 1558-1672, 2615-2794, 2796-2859, 3169-3259, 3832-3954; chasm/lib/scheduler/scheduler.go:116; chasm/lib/scheduler/invoker_tasks.go:674; chasm/lib/scheduler/scheduler_tasks.go:308-311; service/frontend/workflow_handler.go:3874-3903, 4683-4696; common/dynamicconfig/constants.go:669-673, 3159-3163 @ v1.32.0"
+        }
+      ]
     }
   ]
 }
