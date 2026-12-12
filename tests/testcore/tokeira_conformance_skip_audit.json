@@ -1359,6 +1359,118 @@
           "source": "tests/worker_commands_task_test.go:38, 182, 282, 403, 494, 614-617, 748, 787; service/history/workflow/mutable_state_impl.go:4674-4677; service/history/workflow/task_generator.go:583-586; service/frontend/namespace_handler.go:912; common/dynamicconfig/constants.go:208-212, 3622-3626 @ v1.32.0"
         }
       ]
+    },
+    {
+      "decision_date": "2026-12-12",
+      "engine_commit": "fcf33c1b079b51886947672ceb152a47f65f88c9",
+      "previous_fork_commit": "ad11d8536af27d18e73b69542304067e01f6e46c",
+      "entries": [
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestStandaloneActivityTestSuite/TestPauseActivityExecution",
+            "TestStandaloneActivityTestSuite/TestUnpauseActivityExecution",
+            "TestStandaloneActivityTestSuite/TestResetActivityExecution",
+            "TestStandaloneActivityTestSuite/TestListActivityExecutions/QueryPausedActivity",
+            "TestStandaloneActivityTestSuite/TestListActivityExecutions/ExecutionTimeTracksStartDelayUpdates",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateToZero_DispatchImmediately",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateLonger_ExtendsDispatch",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateShorter_ReducesDispatch",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdatePastTime_DispatchesImmediately",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateAfterDispatch_Rejected",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateNegative_Rejected",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateUnrelatedField_ScheduleToCloseRespectsDelay",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateRestoreOriginal_RestoresStartDelay",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateRestoreOriginal_OnStartedActivity_LeavesStartDelayUnchanged",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateRestoreOriginal_OnRetryBackoff_LeavesStartDelayUnchanged",
+            "TestStandaloneActivityTestSuite/TestStartDelay/ResetRestoreOriginal_RestoresStartDelay",
+            "TestStandaloneActivityTestSuite/TestStartDelay/ResetRestoreOriginal_PreservesOriginalWallClockTarget",
+            "TestStandaloneActivityTestSuite/TestStartDelay/ResetRestoreOriginal_AfterDelayElapsed_DispatchesImmediately",
+            "TestStandaloneActivityTestSuite/TestStartDelay/ResetRestoreOriginal_OnStartedActivity_LeavesStartDelayUnchanged",
+            "TestStandaloneActivityTestSuite/TestStartDelay/ResetRestoreOriginal_OnRetryBackoff_LeavesStartDelayUnchanged",
+            "TestStandaloneActivityTestSuite/TestStartDelay/ResetRestoreOriginal_RecomputesScheduleToStartAndScheduleToClose",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateCamelCaseFieldMask_Rejected",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateStartDelay_ScheduleToStartReanchored",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateDuringRetryBackoff_DoesNotReapplyStartDelay",
+            "TestStandaloneActivityTestSuite/TestStartDelay/PauseDuringDelay_UnpauseHonorsWallClockTarget",
+            "TestStandaloneActivityTestSuite/TestStartDelay/ResetDuringDelay_HonorsRemainingStartDelay",
+            "TestStandaloneActivityTestSuite/TestStartDelay/ResetAfterFirstStart_ReportsResetDispatchTime",
+            "TestStandaloneActivityTestSuite/TestStartDelay/PauseDuringDelay_UnpauseAfterDelay_DispatchesImmediately",
+            "TestStandaloneActivityTestSuite/TestStartDelay/PausePostDispatch_NoStartDelayReapplied",
+            "TestStandaloneActivityTestSuite/TestStartDelay/PauseDuringDelay_ScheduleToStartReanchored",
+            "TestStandaloneActivityTestSuite/TestStartDelay/PauseDuringDelay_MultipleCyclesHonorWallClockTarget",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateWhilePaused_ShortensDispatch",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateWhilePaused_AfterWindow_ExtendsDispatch",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateWhilePaused_AfterWindow_RetractsDispatch",
+            "TestStandaloneActivityTestSuite/TestStartDelay/UpdateAfterWindow_NotPaused_Rejected",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/InvalidArgument",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/DuplicateRequestIDSucceeds",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/ChangeRetryInterval",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/ChangeRetryInterval_Consecutive",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/UpdateUnrelatedField_PreservesNextRetryDelay",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/UpdateRetryPolicy_PreservesEqualNextRetryDelay",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/ChangeRetryInterval_WhileStarted",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/UpdateStartedActivityKeepsOriginalTaskTokenUsable",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/ClearRetryPolicyNormalizesToDefaultRetryPolicy",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/ChangeScheduleToClose",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/ChangeScheduleToClose_WhileStarted",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/ChangeScheduleToCloseAndRetry",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/ResetDefaultOptions",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/ChangeScheduleToStart",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/ChangeStartToClose",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/ChangeTaskQueue_RedispatchesToNewQueue",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/ChangeHeartbeatTimeout",
+            "TestStandaloneActivityTestSuite/TestUpdateActivityExecutionOptions/RejectInvalidMergedRetryPolicy",
+            "TestActivityParityTestSuite/TestCurrentRetryIntervalAndNextAttemptScheduleTime/PausedBeforeDispatch/StandaloneActivity",
+            "TestActivityParityTestSuite/TestCurrentRetryIntervalAndNextAttemptScheduleTime/PausedAfterDispatch/StandaloneActivity",
+            "TestActivityParityTestSuite/TestPauseRequestedAfterResetKeepPaused/StandaloneActivity",
+            "TestActivityParityTestSuite/TestUnpauseWithoutPause/StandaloneActivity",
+            "TestActivityParityTestSuite/TestCompleteByID/WhilePaused/StandaloneActivity",
+            "TestActivityParityTestSuite/TestResetHeartbeatDetails/Keep/WhileScheduled/StandaloneActivity",
+            "TestActivityParityTestSuite/TestResetHeartbeatDetails/Keep/WhileStarted/StandaloneActivity",
+            "TestActivityParityTestSuite/TestResetHeartbeatDetails/Clear/WhileScheduled/StandaloneActivity",
+            "TestActivityParityTestSuite/TestResetHeartbeatDetails/Clear/WhileStarted/StandaloneActivity",
+            "TestActivityParityTestSuite/TestMetrics/Pause",
+            "TestActivityParityTestSuite/TestMetrics/Unpause",
+            "TestActivityParityTestSuite/TestMetrics/Reset",
+            "TestActivityParityTestSuite/TestMetrics/UpdateOptions",
+            "TestActivityParityTestSuite/TestOperatorMetricsPerActivityParity/Pause",
+            "TestActivityParityTestSuite/TestOperatorMetricsPerActivityParity/Unpause",
+            "TestActivityParityTestSuite/TestOperatorMetricsPerActivityParity/Reset",
+            "TestActivityParityTestSuite/TestOperatorMetricsPerActivityParity/UpdateOptions"
+          ],
+          "reason": "These tests pause, unpause, reset or update standalone activities, or expect validation after the frontend checks for operator support. Tokeira keeps history.enableStandaloneActivityOperatorCommands at its v1.32.0 default of false. The retry-policy case that only starts, retries and describes an activity stays in scope.",
+          "source": "tests/activity_standalone_test.go:118, 4780-4836, 4919-4988, 6538-8389, 8392-8979, 9037-9659, 10423-14451; tests/activity_parity_test.go:44, 332-339, 424-464, 520-539, 544-576, 605-657; tests/activity_metrics_parity_test.go:170-173, 192-196, 262-267, 338-341, 417-434, 457-463; tests/activity_standalone_driver.go:289-310; chasm/lib/activity/config.go:43-47; chasm/lib/activity/frontend.go:43, 454-461, 489-496, 519-526, 549-556 @ v1.32.0"
+        },
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestActivityAPIBatchCancelClientTestSuite/TestActivityBatchCancel_Success",
+            "TestActivityAPIBatchCancelClientTestSuite/TestActivityBatchCancel_TargetsRunningAndPaused",
+            "TestActivityAPIBatchDeleteClientTestSuite/TestActivityBatchDelete_Success",
+            "TestActivityAPIBatchDeleteClientTestSuite/TestActivityBatchDelete_IncludesNonRunning",
+            "TestActivityAPIBatchTerminateClientTestSuite/TestActivityBatchTerminate_Success",
+            "TestActivityAPIBatchTerminateClientTestSuite/TestActivityBatchTerminate_TargetExecutionTypeMismatch",
+            "TestActivityAPIBatchTerminateClientTestSuite/TestActivityBatchTerminate_NoMatchingActivitiesCompletes",
+            "TestActivityAPIBatchTerminateClientTestSuite/TestActivityBatchTerminate_TargetsRunningAndPaused"
+          ],
+          "reason": "These tests need batch cancel, delete or terminate for standalone activities, including the target type check that follows the frontend's namespace check. Tokeira keeps frontend.enableBatchOperationsForStandaloneActivities at its v1.32.0 default of false. Both running-and-paused cases also need history.enableStandaloneActivityOperatorCommands, which defaults to false.",
+          "source": "tests/activity_api_batch_cancel_test.go:40-74, 89-148; tests/activity_api_batch_delete_test.go:26-57, 74-123; tests/activity_api_batch_terminate_test.go:38-64, 239-317, 368-460; common/dynamicconfig/constants.go:1140-1144; service/frontend/workflow_handler.go:5749-5763; service/worker/batcher/workflow.go:210-227; chasm/lib/activity/config.go:43-47; chasm/lib/activity/frontend.go:454-461 @ v1.32.0"
+        },
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestStandaloneActivityTestSuite/TestIDConflictPolicy/UseExisting/OnConflictOptions",
+            "TestStandaloneActivityTestSuite/TestCallbacks",
+            "TestNexusWorkflowTestSuiteCHASM/TestNexusOperationAsyncStandaloneActivityCompletionBeforeStart"
+          ],
+          "reason": "These tests attach completion callbacks to standalone activities, check the callback limit or wait for delivery, including completion of a Nexus operation. Tokeira keeps activity.enableCallbacks at its v1.32.0 default of false.",
+          "source": "tests/activity_standalone_test.go:117, 276-454, 9873-10365; tests/nexus_workflow_test.go:64-65, 747-758, 830-851; chasm/lib/activity/config.go:37-41; chasm/lib/activity/frontend.go:417-424 @ v1.32.0"
+        }
+      ]
     }
   ]
 }
