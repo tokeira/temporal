@@ -312,24 +312,70 @@ func TestConformanceSkipRegexp_ScheduleV1Internals(t *testing.T) {
 	}
 }
 
-func TestConformanceSkipRegexp_ScheduleCHASMMigration(t *testing.T) {
+// The CHASM schedule suite skips the leaves that wait for an idle close
+// shortened through scheduler.tweakables, the sentinel workflow test and the
+// migration test. The idle-close leaves sit one level deeper than the two
+// method skips, so they set the -skip depth and NewEnv enforces the method
+// skips. The pause tests that assert a schedule stays open keep running.
+func TestConformanceSkipRegexp_ScheduleCHASM(t *testing.T) {
 	const suite = "TestScheduleCHASM"
 	pattern := ConformanceSkipRegexp(suite)
 	if pattern == "" {
 		t.Fatalf("expected a skip regexp for %s", suite)
 	}
 
-	if name := suite + "/TestMigrationCallbackAttach"; !matchesSkip(t, pattern, name) {
-		t.Errorf("expected %q to be skipped by %q", name, pattern)
+	for _, leaf := range []string{
+		"IdleClose/SingleDate",
+		"IdleClose/MultiDate",
+		"IdleClose/LimitedActions",
+		"IdleClose/IntervalEndTime",
+		"IdleClose/ManualOnly",
+		"IdleClose/PauseDuringWindow",
+		"IdleClose/BackfillBlocks",
+		"PausedBehavior/DropsCatchup",
+	} {
+		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); !ok {
+			t.Errorf("expected %q in the skip registry", name)
+		}
+		if !matchesSkip(t, pattern, name) {
+			t.Errorf("expected %q to be skipped by %q", name, pattern)
+		}
+	}
+
+	for _, leaf := range []string{
+		"TestMigrationCallbackAttach",
+		"TestCreatesWorkflowSentinel",
+		"TestBufferOverrunDropsActions",
+		"TestPatchRejectsExcessBackfillers",
+		"TestResetWithAdditionalCallback_HSMCallbacks",
+		"TestResetWithAdditionalCallback_ChasmCallbacks",
+		"TestScheduledWorkflowContinueAsNewCompletion",
+		"TestUpdateScheduleMemo",
+	} {
+		if _, ok := conformanceSkipReason(suite + "/" + leaf); !ok {
+			t.Errorf("method exclusion %q must still be enforced by NewEnv", leaf)
+		}
 	}
 
 	for _, leaf := range []string{
 		"TestBasics",
 		"TestCreateScheduleAlreadyExists",
-		"TestPatchRejectsExcessBackfillers",
+		"TestDoubleReset_HSMCallbacks",
 		"TestDoubleReset_ChasmCallbacks",
+		"TestUpdateScheduleMemoOnly",
+		"TestSkipsWorkflowSentinelWhenDisabled",
+		"TestPausedScheduleNeverIdles",
+		"TestPausedEmptySpecStaysOpen",
+		"PausedBehavior/RecentActionsAdvance",
+		"PausedBehavior/FutureActionTimesAdvance",
+		"PausedBehavior/BackfillDrains",
+		"TriggerImmediately/OnActiveSchedule",
 	} {
 		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); ok {
+			t.Errorf("did not expect %q in the skip registry", name)
+		}
 		if matchesSkip(t, pattern, name) {
 			t.Errorf("did not expect %q to be skipped by %q", name, pattern)
 		}
