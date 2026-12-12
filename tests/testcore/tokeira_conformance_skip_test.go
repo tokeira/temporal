@@ -416,6 +416,48 @@ func TestConformanceSkipRegexp_PauseOutsideClaim(t *testing.T) {
 	}
 }
 
+// The reset suite's metric leaf counts workflow_failed through the metric
+// capture, which Tokeira has no counter for; every other reset test keeps
+// running. TestRepeatedResets is the prefix of the skipped name, so it pins the
+// segment-boundary match.
+func TestConformanceSkipRegexp_ResetFailedMetric(t *testing.T) {
+	const suite = "TestWorkflowResetTestSuite"
+	pattern := ConformanceSkipRegexp(suite)
+	if pattern == "" {
+		t.Fatalf("expected a skip regexp for %s", suite)
+	}
+
+	skipped := suite + "/TestRepeatedResets_FailedWorkflowDoesNotDoubleCountFailedMetric"
+	if _, ok := conformanceSkipReason(skipped); !ok {
+		t.Errorf("expected %q in the skip registry", skipped)
+	}
+	if !matchesSkip(t, pattern, skipped) {
+		t.Errorf("expected %q to be skipped by %q", skipped, pattern)
+	}
+
+	for _, leaf := range []string{
+		"TestNoBaseCurrentRunning",
+		"TestNoBaseCurrentClosed",
+		"TestSameBaseCurrentRunning",
+		"TestSameBaseCurrentClosed",
+		"TestDifferentBaseCurrentRunning",
+		"TestDifferentBaseCurrentClosed",
+		"TestRepeatedResets",
+		"TestWithMoreClosedRuns",
+		"TestOriginalExecutionRunId",
+		"TestResetWorkflowWithOptionsUpdate",
+		"TestBatchResetWithOptionsUpdate",
+	} {
+		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); ok {
+			t.Errorf("did not expect %q in the skip registry", name)
+		}
+		if matchesSkip(t, pattern, name) {
+			t.Errorf("did not expect %q to be skipped by %q", name, pattern)
+		}
+	}
+}
+
 func TestConformanceSkipRegexp_UnknownEntrypointIsEmpty(t *testing.T) {
 	if got := ConformanceSkipRegexp("TestNoSuchSuite"); got != "" {
 		t.Errorf("expected empty skip regexp for an unregistered entrypoint, got %q", got)
