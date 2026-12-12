@@ -504,6 +504,166 @@ func TestConformanceSkipRegexp_ResetFailedMetric(t *testing.T) {
 	}
 }
 
+func TestConformanceSkipRegexp_TimeSkipping(t *testing.T) {
+	for _, tc := range []struct {
+		suite  string
+		leaves []string
+	}{
+		{
+			suite: "TestTimeSkippingTestSuite",
+			leaves: []string{
+				"TestTimeSkipping_StartWorkflow_DCEnabled",
+				"TestTimeSkipping_SignalWithStart_DCEnabled",
+				"TestTimeSkipping_ExecuteMultiOperation_DCEnabled",
+				"TestTimeSkipping_UpdateWorkflowOptions_DCEnabled",
+				"TestTimeSkipping_ResetWithUpdateOptions",
+				"TestTimeSkipping_TimerAndActivity",
+				"TestTimeSkipping_ActivityRetryBackoff",
+				"TestTimeSkipping_PendingSignalExternalBlocksSkip",
+				"TestTimeSkipping_StartWithDelay",
+				"TestTimeSkipping_CanceledTimerNotUsedAsSkipTarget",
+				"TestWorkflowLifecycle_VirtualTimeContract",
+				"TestTimeSkippingTransitionEventOrdersAfterOptionsUpdated",
+				"TestTimeSkipping_Paused",
+			},
+		},
+		{
+			suite: "TestTimeSkippingFastForwardFunctionalSuite",
+			leaves: []string{
+				"TestFastForward_WithActivity",
+				"TestFastForward_PauseLifecycle",
+				"TestFastForward_PollWakesOnCompletion",
+				"TestFastForward_PollWakesAcrossContinueAsNew",
+				"TestFastForward_DescribeFollowsChain",
+				"TestFastForward_PollWakesOnWorkflowEnd",
+				"TestFastForward_NoUserTimer",
+				"TestFastForward_EqualsRunTimeout",
+				"TestEventsOrderOfFastForwardTimerFiredDuringStartedWorkflowTask",
+				"TestTimeSkipping_ExecutionTimeoutTimesOutIdleWorkflow",
+			},
+		},
+		{
+			suite: "TestTimeSkippingPropagationTestSuite",
+			leaves: []string{
+				"TestTSPInChildWf_Basic",
+				"TestTSPInChildWf_InheritsBudgetFreshCount",
+				"TestTSPInChildWf_TwoChildren",
+				"TestTSPInChildWf_ThreeGenerations",
+				"TestTSPInChildWf_AdmissionTimestampsShifted",
+				"TestTSPInReset",
+				"TestTSPInCaN",
+				"TestTSPInCaN_SkipSessionPropagated",
+				"TestTSPInRetry",
+				"TestTSPInCron",
+				"TestTSPInCaN_BudgetCapOverChain",
+				"TestTSPInChildWf_PropagationDisabled",
+			},
+		},
+	} {
+		if _, ok := conformanceSkipReason(tc.suite); ok {
+			t.Errorf("did not expect %q in the skip registry", tc.suite)
+		}
+		pattern := ConformanceSkipRegexp(tc.suite)
+		for _, leaf := range tc.leaves {
+			name := tc.suite + "/" + leaf
+			if _, ok := conformanceSkipReason(name); !ok {
+				t.Errorf("expected %q in the skip registry", name)
+			}
+			if !matchesSkip(t, pattern, name) {
+				t.Errorf("expected %q to be skipped by %q", name, pattern)
+			}
+		}
+	}
+
+	const suite = "TestTimeSkippingTestSuite"
+	const kept = suite + "/TestTimeSkipping_FeatureDisabled"
+	if _, ok := conformanceSkipReason(kept); ok {
+		t.Errorf("did not expect %q in the skip registry", kept)
+	}
+	if pattern := ConformanceSkipRegexp(suite); matchesSkip(t, pattern, kept) {
+		t.Errorf("did not expect %q to be skipped by %q", kept, pattern)
+	}
+}
+
+// Only the three nested buffer cases reach -skip. NewEnv enforces the
+// shallower method exclusions before the pagination overrides take effect.
+func TestConformanceSkipRegexp_WorkflowCompletionPagination(t *testing.T) {
+	const suite = "TestWorkflowCompletionPaginationTestSuite"
+	pattern := ConformanceSkipRegexp(suite)
+	if pattern == "" {
+		t.Fatalf("expected a skip regexp for %s", suite)
+	}
+
+	for _, leaf := range []string{
+		"TestBufferLimits/process_total_exhausted",
+		"TestBufferLimits/namespace_share_exhausted",
+		"TestBufferLimits/both_limits_sufficiently_large",
+	} {
+		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); !ok {
+			t.Errorf("expected %q in the skip registry", name)
+		}
+		if !matchesSkip(t, pattern, name) {
+			t.Errorf("expected %q to be skipped by %q", name, pattern)
+		}
+	}
+
+	for _, leaf := range []string{
+		"TestLargeMergedCompletion",
+		"TestLargeMergedContinueAsNew",
+		"TestBufferLostOnShardClose",
+		"TestBufferOverflowFailsWorkflowTask",
+		"TestOutOfOrderPagesReassemble",
+		"TestResendAfterBufferLost",
+	} {
+		if _, ok := conformanceSkipReason(suite + "/" + leaf); !ok {
+			t.Errorf("method exclusion %q must still be enforced by NewEnv", leaf)
+		}
+	}
+
+	if _, ok := conformanceSkipReason(suite + "/TestBufferLimits"); ok {
+		t.Error("only the individual buffer limit cases should be registered")
+	}
+	const kept = suite + "/TestPaginationDisabledRejected"
+	if _, ok := conformanceSkipReason(kept); ok {
+		t.Errorf("did not expect %q in the skip registry", kept)
+	}
+	if matchesSkip(t, pattern, kept) {
+		t.Errorf("did not expect %q to be skipped by %q", kept, pattern)
+	}
+}
+
+func TestConformanceSkipRegexp_WorkerCommands(t *testing.T) {
+	const suite = "TestWorkerCommandsTaskSuite"
+	pattern := ConformanceSkipRegexp(suite)
+	if _, ok := conformanceSkipReason(suite); ok {
+		t.Errorf("did not expect %q in the skip registry", suite)
+	}
+
+	for _, leaf := range []string{
+		"TestDispatchCancelToWorker",
+		"TestDispatchCancelOnWorkflowTermination",
+		"TestDispatchCancelOnWorkflowReset",
+		"TestDispatchCancelOnWorkflowTimeout",
+		"TestDispatchCancelOnContinueAsNew",
+		"TestPollWorkerCommandsWithDeploymentOptions",
+		"TestPollWorkerCommandsWithWorkerVersionCapabilities",
+	} {
+		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); !ok {
+			t.Errorf("expected %q in the skip registry", name)
+		}
+		if !matchesSkip(t, pattern, name) {
+			t.Errorf("expected %q to be skipped by %q", name, pattern)
+		}
+	}
+
+	const eager = "TestDispatchCancelToWorkerWithEagerActivity"
+	if _, ok := conformanceSkipReason(eager); !ok || !matchesSkip(t, ConformanceSkipRegexp(eager), eager) {
+		t.Errorf("expected standalone test %q to be skipped", eager)
+	}
+}
+
 func TestConformanceSkipRegexp_UnknownEntrypointIsEmpty(t *testing.T) {
 	if got := ConformanceSkipRegexp("TestNoSuchSuite"); got != "" {
 		t.Errorf("expected empty skip regexp for an unregistered entrypoint, got %q", got)
