@@ -1471,6 +1471,32 @@
           "source": "tests/activity_standalone_test.go:117, 276-454, 9873-10365; tests/nexus_workflow_test.go:64-65, 747-758, 830-851; chasm/lib/activity/config.go:37-41; chasm/lib/activity/frontend.go:417-424 @ v1.32.0"
         }
       ]
+    },
+    {
+      "decision_date": "2026-12-13",
+      "engine_commit": "2ac27648fb4fabacf25487980494e52ae5051b8c",
+      "previous_fork_commit": "fbc345f86e818cd64e0baaec3a7df4958a9709ae",
+      "entries": [
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestTaskQueueSuite/TestAdminGetTaskQueueUserData_RootPartition",
+            "TestTaskQueueSuite/TestAdminGetTaskQueueUserData_NonRootPartition"
+          ],
+          "reason": "These tests call AdminService.GetTaskQueueUserData to read the root partition's user data and check that partition 1 reaches the same version. This operator-internal RPC is outside Tokeira's public API.",
+          "source": "tests/task_queue_test.go:1633-1641, 1658-1665, 1672-1678, 1681-1689; proto/internal/temporal/server/api/adminservice/v1/service.proto:10-11, 226-228 @ v1.32.0"
+        },
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestTaskQueueStats_Pri_Suite/TestVersioningSuite/NoTaskForwardNoPollForwardAllowSyncSuite/TestMultipleTasks_ValidateStats"
+          ],
+          "reason": "The DescribeWorkerDeploymentVersion check takes the first entry matching the queue name or type. Both types share a name. Go map iteration in v1.32.0 can put either type first on retry. Tokeira returns workflow first, so the activity check always reads the workflow backlog.",
+          "source": "tests/task_queue_stats_test.go:210-214, 824-830, 1213-1229, 1505-1523; service/worker/workerdeployment/client.go:1746-1754, 1798-1810 @ v1.32.0"
+        }
+      ]
     }
   ]
 }

@@ -376,7 +376,7 @@ func TestConformanceSkipRegexp_WFTFailureReportedProblems(t *testing.T) {
 	}
 }
 
-func TestConformanceSkipRegexp_TaskQueueMetrics(t *testing.T) {
+func TestConformanceSkipRegexp_TaskQueue(t *testing.T) {
 	const suite = "TestTaskQueueSuite"
 	pattern := ConformanceSkipRegexp(suite)
 	if pattern == "" {
@@ -388,19 +388,35 @@ func TestConformanceSkipRegexp_TaskQueueMetrics(t *testing.T) {
 		"TestTaskDispatchLatencyMetric_Query",
 		"TestTaskDispatchLatencyMetric_Nexus",
 		"TestTaskQueueRateLimit",
+		"TestAdminGetTaskQueueUserData_RootPartition",
+		"TestAdminGetTaskQueueUserData_NonRootPartition",
 	} {
 		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); !ok {
+			t.Errorf("expected %q in the skip registry", name)
+		}
 		if !matchesSkip(t, pattern, name) {
 			t.Errorf("expected %q to be skipped by %q", name, pattern)
 		}
 	}
 
 	for _, leaf := range []string{
+		"TestTaskQueueAPIRateLimitOverridesWorkerLimit",
+		"TestTaskQueueAPIRateLimitZero",
+		"TestDescribeTaskQueue_RateLimitingActive",
 		"TestTaskQueueRateLimit_UpdateFromWorkerConfigAndAPI",
+		"TestWholeQueueLimit_TighterThanPerKeyDefault_IsEnforced",
+		"TestPerKeyRateLimit_Default_IsEnforcedAcrossThreeKeys",
+		"TestPerKeyRateLimit_WeightOverride_IsEnforcedAcrossThreeKeys",
 		"TestUpdateAndDescribeTaskQueueConfig",
+		"TestUpdateUnsetAndDescribeTaskQueueConfig",
 		"TestShutdownWorkerCancelsOutstandingPolls",
+		"TestShutdownWorkerIsIdempotent",
 	} {
 		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); ok {
+			t.Errorf("did not expect %q in the skip registry", name)
+		}
 		if matchesSkip(t, pattern, name) {
 			t.Errorf("did not expect %q to be skipped by %q", name, pattern)
 		}
@@ -969,6 +985,7 @@ func TestConformanceSkipRegistryRestoresSupportedSurfaces(t *testing.T) {
 
 func TestConformanceSkipRegistryTaskQueueStatisticsScope(t *testing.T) {
 	const suite = "TestTaskQueueStats_Pri_Suite"
+	const orderDependent = suite + "/TestVersioningSuite/NoTaskForwardNoPollForwardAllowSyncSuite/TestMultipleTasks_ValidateStats"
 	pattern := ConformanceSkipRegexp(suite)
 	for _, behavior := range AllMatchingBehaviors() {
 		internal := behavior.ForceTaskForward || behavior.ForcePollForward || behavior.ForceAsync
@@ -981,11 +998,12 @@ func TestConformanceSkipRegistryTaskQueueStatisticsScope(t *testing.T) {
 			"TestInactiveVersionDoesNotAbsorbUnversionedBacklog",
 		} {
 			name := suite + "/TestVersioningSuite/" + behavior.Name() + "Suite/" + leaf
-			if _, skipped := conformanceSkipReason(name); skipped != internal {
-				t.Errorf("registry classification for %s: skipped=%v, internal=%v", name, skipped, internal)
+			wantSkip := internal || name == orderDependent
+			if _, skipped := conformanceSkipReason(name); skipped != wantSkip {
+				t.Errorf("registry classification for %s: skipped=%v, want %v", name, skipped, wantSkip)
 			}
-			if skipped := matchesSkip(t, pattern, name); skipped != internal {
-				t.Errorf("runner classification for %s: skipped=%v, internal=%v", name, skipped, internal)
+			if skipped := matchesSkip(t, pattern, name); skipped != wantSkip {
+				t.Errorf("runner classification for %s: skipped=%v, want %v", name, skipped, wantSkip)
 			}
 		}
 	}
