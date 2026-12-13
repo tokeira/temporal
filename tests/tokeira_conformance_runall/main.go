@@ -232,6 +232,7 @@ func runEntrypoint(addr, metricsAddr, controlAddr, authCallbackURL, name string,
 		fmt.Fprintf(os.Stderr, "record exclusions for %s: %v\n", name, err)
 		return entrypointFailed
 	}
+	timeout := timeoutForEntrypoint(name)
 	args := []string{
 		"test",
 		"-tags", "test_dep",
@@ -242,7 +243,7 @@ func runEntrypoint(addr, metricsAddr, controlAddr, authCallbackURL, name string,
 		// Temporal's dedicated clusters isolate them, so preserve that isolation
 		// by running one leaf at a time.
 		"-parallel=1",
-		"-timeout", timeoutForEntrypoint(name).String(),
+		"-timeout", timeout.String(),
 		"-run", "^" + name + "$",
 	}
 	// Skip the registered out-of-scope sub-tests under this entrypoint (raw t.Run
@@ -257,6 +258,7 @@ func runEntrypoint(addr, metricsAddr, controlAddr, authCallbackURL, name string,
 	// Pin the toolchain to the version the corpus's go.mod requires so runs do not
 	// silently use whatever `go` is first on PATH.
 	cmd.Env = append(os.Environ(), runner.SeamAddrEnv+"="+addr, "GOTOOLCHAIN="+runner.GoToolchain)
+	cmd.Env = testcore.ConformanceSuiteEnv(cmd.Env, name, timeout)
 	// Hand the corpus tokeirad's /metrics address so the conformance cluster stands up the
 	// scrape-backed CaptureMetricsHandler for metric-asserting tests; omitted when unknown.
 	if metricsAddr != "" {

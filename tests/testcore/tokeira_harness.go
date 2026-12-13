@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -63,6 +64,30 @@ const tokeiradBinEnv = "TOKEIRA_BIN"
 // tokeiraFrontendAddrEnv mirrors the seam env var read by onebox.go. The harness
 // honours an externally-pinned address when set, otherwise it picks a free port.
 const tokeiraFrontendAddrEnv = "TOKEIRA_CONFORMANCE_FRONTEND_ADDR"
+
+// ConformanceSuiteEnv gives activity parity parents the suite's -timeout.
+// Both runners use -parallel=1 for metric isolation (tests/tokeira_conformance_runsuite/main.go:111-133,
+// tests/tokeira_conformance_runall/main.go:235-261). A parent's 90s context
+// starts before its children queue for that slot, so cleanup can time out
+// even when every child passes (tests/activity_parity_test.go:30-35,127-153,
+// tests/testcore/test_env.go:312,325, common/testing/testcontext/context.go:15,100-135,199-207 @ v1.32.0).
+// The setting also affects children. Limit it to this suite, whose drivers
+// bound polls and timer waits separately (tests/activity_driver.go:317-346 @ v1.32.0).
+func ConformanceSuiteEnv(env []string, pattern string, timeout time.Duration) []string {
+	suite, _, _ := strings.Cut(pattern, "/")
+	suite = strings.TrimSuffix(strings.TrimPrefix(suite, "^"), "$")
+	// A -run alternative can select another suite in the same process.
+	if suite != "TestActivityParityTestSuite" || strings.Contains(pattern, "|") {
+		return env
+	}
+	const prefix = "TEMPORAL_TEST_TIMEOUT="
+	for _, variable := range env {
+		if strings.HasPrefix(variable, prefix) {
+			return env
+		}
+	}
+	return append(env, prefix+timeout.String())
+}
 
 // StartTokeirad launches an external `tokeirad` frontend for the Tier-2 seam and
 // returns a handle to manage its lifecycle.

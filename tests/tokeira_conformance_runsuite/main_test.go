@@ -3,9 +3,34 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
+	"go.temporal.io/server/tests/testcore"
 )
+
+func TestConformanceSuiteEnv(t *testing.T) {
+	const timeout = 6*time.Minute + 30*time.Second
+	env := []string{"GOTOOLCHAIN=local"}
+	for _, pattern := range []string{
+		"TestActivityParityTestSuite",
+		"^TestActivityParityTestSuite$",
+		"^TestActivityParityTestSuite$/^TestMetrics$",
+	} {
+		require.Equal(t, []string{"GOTOOLCHAIN=local", "TEMPORAL_TEST_TIMEOUT=6m30s"},
+			testcore.ConformanceSuiteEnv(env, pattern, timeout), pattern)
+	}
+	for _, pattern := range []string{
+		"^TestStandaloneActivityTestSuite$",
+		"^TestActivityParityTestSuite$/TestMetrics|^TestTaskQueueSuite$",
+	} {
+		require.Equal(t, env, testcore.ConformanceSuiteEnv(env, pattern, timeout), pattern)
+	}
+	for _, value := range []string{"2m", ""} {
+		caller := []string{"TEMPORAL_TEST_TIMEOUT=" + value, "GOTOOLCHAIN=local"}
+		require.Equal(t, caller, testcore.ConformanceSuiteEnv(caller, "^TestActivityParityTestSuite$", timeout))
+	}
+}
 
 func TestParseSuiteOutputLabelledOutcomes(t *testing.T) {
 	for _, result := range []string{"PASS", "FAIL"} {
