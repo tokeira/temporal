@@ -128,6 +128,7 @@ func runSuite(addr, metricsAddr, controlAddr, authCallbackURL, pattern string, t
 	// Pin the toolchain and hand the corpus the shared frontend + bridge
 	// addresses, exactly as run-all does for each entrypoint.
 	cmd.Env = append(os.Environ(), runner.SeamAddrEnv+"="+addr, "GOTOOLCHAIN="+runner.GoToolchain)
+	cmd.Env = testcore.ConformanceSuiteEnv(cmd.Env, pattern, timeout)
 	if metricsAddr != "" {
 		cmd.Env = append(cmd.Env, runner.MetricsAddrEnv+"="+metricsAddr)
 	}

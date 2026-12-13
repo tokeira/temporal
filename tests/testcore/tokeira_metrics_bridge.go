@@ -58,6 +58,15 @@ var tokeiraMetricRename = map[string]string{
 	"tokeira_edge_nexus_request_preprocess_errors_total":            "nexus_request_preprocess_errors",
 	"tokeira_edge_service_requests_total":                           "service_requests",
 	"tokeira_edge_http_service_requests_total":                      "http_service_requests",
+	// Both activity implementations emit history labels directly. Timer count
+	// deltas preserve accepted observations without estimating their durations.
+	"tokeira_runtime_activity_task_timeout_total":                      "activity_task_timeout",
+	"tokeira_runtime_activity_timeout_total":                           "activity_timeout",
+	"tokeira_runtime_activity_terminate_total":                         "activity_terminate",
+	"tokeira_runtime_activity_heartbeat_count_total":                   "activity_heartbeat_count",
+	"tokeira_runtime_activity_payload_size_total":                      "activity_payload_size",
+	"tokeira_runtime_activity_schedule_to_close_latency_seconds_count": "activity_schedule_to_close_latency",
+	"tokeira_runtime_task_schedule_to_start_latency_seconds_count":     "task_schedule_to_start_latency",
 	// Speculative workflow task outcome counters (spec speculative-wft M.1/M.2).
 	// commits/rollbacks are read count-only; the timer-task counters carry an
 	// "operation" label = TimerActiveTaskSpeculativeWorkflowTaskTimeout that the
@@ -274,7 +283,7 @@ func seriesKey(name string, labels map[string]string) string {
 }
 
 // synthesizeDelta builds the capture snapshot from the per-series counter increase between
-// baseline and final. For each renamed series with a positive integer delta it appends that
+// baseline and final. For each unit-count series with a positive delta it appends that
 // many CapturedRecordings (Value int64(1) each, mirroring the in-process one-record-per-
 // increment model so s.Len assertions hold), tagged with tokeira's labels, keyed by the
 // Temporal metric name. Records for each metric are ordered so StartOperation precedes
@@ -303,6 +312,15 @@ func synthesizeDelta(baseline, final map[string]scrapedCounter, namespaces *conf
 		}
 		delta := int(fin.value - prev + 0.5) // round; counters increase by whole numbers
 		if delta <= 0 {
+			continue
+		}
+		// Payload size increments by bytes. Preserve the measured sum in
+		// one counter recording instead of allocating one entry per byte.
+		if fin.temporalName == "activity_payload_size" {
+			snap[fin.temporalName] = append(snap[fin.temporalName], &metricstest.CapturedRecording{
+				Value: int64(delta),
+				Tags:  fin.labels,
+			})
 			continue
 		}
 		for range delta {
