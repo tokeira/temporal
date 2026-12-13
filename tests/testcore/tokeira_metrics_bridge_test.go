@@ -9,8 +9,44 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"go.temporal.io/server/common/metrics"
 	"go.temporal.io/server/common/metrics/metricstest"
 )
+
+func TestTokeiraActivityMetricBridge(t *testing.T) {
+	for _, tc := range []struct {
+		sample     string
+		metric     string
+		recordings int
+		value      int64
+	}{
+		{"tokeira_runtime_activity_task_timeout_total", metrics.ActivityTaskTimeout.Name(), 2, 1},
+		{"tokeira_runtime_activity_timeout_total", metrics.ActivityTimeout.Name(), 2, 1},
+		{"tokeira_runtime_activity_terminate_total", metrics.ActivityTerminate.Name(), 2, 1},
+		{"tokeira_runtime_activity_heartbeat_count_total", metrics.ActivityHeartbeatCount.Name(), 2, 1},
+		{"tokeira_runtime_activity_payload_size_total", metrics.ActivityPayloadSize.Name(), 1, 2},
+		{"tokeira_runtime_activity_schedule_to_close_latency_seconds_count", metrics.ActivityScheduleToCloseLatency.Name(), 2, 1},
+		{"tokeira_runtime_task_schedule_to_start_latency_seconds_count", metrics.TaskScheduleToStartLatency.Name(), 2, 1},
+	} {
+		t.Run(tc.metric, func(t *testing.T) {
+			labels := map[string]string{"namespace": "test-ns", "service_name": "history"}
+			key := seriesKey(tc.sample, labels)
+			baseline := map[string]scrapedCounter{key: {value: 3}}
+			final := map[string]scrapedCounter{key: {
+				temporalName: tokeiraMetricRename[tc.sample],
+				labels:       labels,
+				value:        5,
+			}}
+			recordings := synthesizeDelta(baseline, final, nil)[tc.metric]
+			require.Len(t, recordings, tc.recordings)
+			for _, recording := range recordings {
+				require.Equal(t, tc.value, recording.Value)
+				require.Equal(t, labels, recording.Tags)
+			}
+			require.Empty(t, synthesizeDelta(final, final, nil))
+		})
+	}
+}
 
 func TestTokeiraHTTPServiceMetricBridgePreservesDimensionsAndDelta(t *testing.T) {
 	line := `tokeira_edge_http_service_requests_total{operation="/temporal.api.workflowservice.v1.WorkflowService/GetSystemInfo",namespace="test-ns"} 4`
