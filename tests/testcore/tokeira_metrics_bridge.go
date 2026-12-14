@@ -45,7 +45,7 @@ var tokeiraMetricsCaptureMu sync.Mutex
 
 // tokeiraMetricRename maps a tokeira-native monotonic Prometheus sample to the Temporal
 // metric name the functional corpus reads via snap["<temporal name>"]. Counters map
-// directly. For nexus_latency, the histogram's exact `_count` delta preserves the number
+// directly. For timers, the histogram's exact `_count` delta preserves the number
 // of genuine observations and their labels; bucket/value replay remains unnecessary because
 // this corpus asserts observation presence and dimensions, not a latency value.
 var tokeiraMetricRename = map[string]string{
@@ -55,9 +55,18 @@ var tokeiraMetricRename = map[string]string{
 	"tokeira_edge_nexus_task_requests_total":                        "nexus_task_requests",
 	"tokeira_edge_nexus_requests_total":                             "nexus_requests",
 	"tokeira_edge_nexus_latency_seconds_count":                      "nexus_latency",
+	"tokeira_edge_nexus_request_errors_total":                       "nexus_request_errors",
 	"tokeira_edge_nexus_request_preprocess_errors_total":            "nexus_request_preprocess_errors",
 	"tokeira_edge_service_requests_total":                           "service_requests",
 	"tokeira_edge_http_service_requests_total":                      "http_service_requests",
+
+	"tokeira_runtime_nexus_operation_success_total":                           "nexus_operation_success",
+	"tokeira_runtime_nexus_operation_fail_total":                              "nexus_operation_fail",
+	"tokeira_runtime_nexus_operation_cancel_total":                            "nexus_operation_cancel",
+	"tokeira_runtime_nexus_operation_timeout_total":                           "nexus_operation_timeout",
+	"tokeira_runtime_nexus_operation_schedule_to_close_latency_seconds_count": "nexus_operation_schedule_to_close_latency",
+	"tokeira_runtime_nexus_operation_schedule_to_start_latency_seconds_count": "nexus_operation_schedule_to_start_latency",
+	"tokeira_runtime_nexus_operation_start_to_close_latency_seconds_count":    "nexus_operation_start_to_close_latency",
 	// Both activity implementations emit history labels directly. Timer count
 	// deltas preserve accepted observations without estimating their durations.
 	"tokeira_runtime_activity_task_timeout_total":                      "activity_task_timeout",
