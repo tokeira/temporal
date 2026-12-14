@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"testing/quick"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -30,6 +31,9 @@ import (
 	"go.temporal.io/server/common/authorization"
 	"go.temporal.io/server/common/dynamicconfig"
 	"go.temporal.io/server/common/log"
+	"go.temporal.io/server/common/persistence"
+	"go.temporal.io/server/common/testing/mockapi/operatorservicemock/v1"
+	"go.uber.org/mock/gomock"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/metadata"
@@ -62,8 +66,8 @@ func TestConformanceClusterOwnsClientsAndDefaultLifetime(t *testing.T) {
 	require.NoError(t, err)
 	conn := cluster.host.frontend.conn
 	require.NotNil(t, cluster.FrontendClient())
-	require.NotNil(t, cluster.OperatorClient())
 	require.IsType(t, &conformanceMatchingClient{}, cluster.MatchingClient())
+	require.Same(t, cluster.MatchingClient().(*conformanceMatchingClient).nexus, cluster.OperatorClient())
 	require.IsType(t, &conformanceHistoryClient{}, cluster.HistoryClient())
 	require.NotNil(t, cluster.ExecutionManager())
 	require.NotEmpty(t, cluster.ClusterName())
@@ -472,6 +476,102 @@ func TestConformanceHistoryClientProjectsStickyQueueFromAdminService(t *testing.
 	require.Equal(t, execution, admin.request.GetExecution())
 	require.Equal(t, "sticky-queue", response.GetStickyTaskQueue().GetName())
 	require.True(t, response.GetIsStickyTaskQueueEnabled())
+}
+
+func TestConformanceNexusOperatorCreatesAdvanceListVersion(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		operator := operatorservicemock.NewMockOperatorServiceClient(gomock.NewController(t))
+		state := newConformanceNexusEndpointState(operator, nil, newConformanceNamespaceSet())
+		manager := &conformanceNexusEndpointManager{state: state}
+		matching := &conformanceMatchingClient{nexus: state}
+		ctx := t.Context()
+
+		first := &nexuspb.Endpoint{Id: "a", Version: 1}
+		second := &nexuspb.Endpoint{Id: "b", Version: 1}
+		create := func(endpoint *nexuspb.Endpoint) {
+			t.Helper()
+			req := &operatorservice.CreateNexusEndpointRequest{Spec: &nexuspb.EndpointSpec{Name: endpoint.Id}}
+			operator.EXPECT().CreateNexusEndpoint(ctx, req).Return(&operatorservice.CreateNexusEndpointResponse{Endpoint: endpoint}, nil)
+			_, err := state.CreateNexusEndpoint(ctx, req)
+			require.NoError(t, err)
+		}
+		create(first)
+		operator.EXPECT().ListNexusEndpoints(ctx, gomock.Any()).Return(&operatorservice.ListNexusEndpointsResponse{
+			Endpoints: []*nexuspb.Endpoint{first},
+		}, nil)
+		page, err := manager.ListNexusEndpoints(ctx, &persistence.ListNexusEndpointsRequest{LastKnownTableVersion: 1, PageSize: 1})
+		require.NoError(t, err)
+		require.Equal(t, int64(1), page.TableVersion)
+		require.Len(t, page.Entries, 1)
+		require.Equal(t, first.Id, page.Entries[0].Id)
+
+		var poll *matchingservice.ListNexusEndpointsResponse
+		var pollErr error
+		go func() {
+			poll, pollErr = matching.ListNexusEndpoints(ctx, &matchingservice.ListNexusEndpointsRequest{
+				LastKnownTableVersion: page.TableVersion, Wait: true, PageSize: 1,
+			})
+		}()
+		synctest.Wait()
+		duplicate := serviceerror.NewAlreadyExists("duplicate endpoint")
+		operator.EXPECT().CreateNexusEndpoint(ctx, gomock.Any()).Return(nil, duplicate)
+		_, err = state.CreateNexusEndpoint(ctx, &operatorservice.CreateNexusEndpointRequest{Spec: &nexuspb.EndpointSpec{Name: first.Id}})
+		require.ErrorIs(t, err, duplicate)
+		synctest.Wait()
+		require.Nil(t, poll)
+		require.NoError(t, pollErr)
+
+		operator.EXPECT().ListNexusEndpoints(ctx, gomock.Any()).Return(&operatorservice.ListNexusEndpointsResponse{
+			Endpoints: []*nexuspb.Endpoint{first, second},
+		}, nil)
+		create(second)
+		synctest.Wait()
+		require.NoError(t, pollErr)
+		require.Equal(t, int64(2), poll.GetTableVersion())
+		require.Equal(t, []byte(second.Id), poll.GetNextPageToken())
+	})
+}
+
+func TestConformanceNexusMatchingWritesAdvanceVersionOnce(t *testing.T) {
+	operator := operatorservicemock.NewMockOperatorServiceClient(gomock.NewController(t))
+	state := newConformanceNexusEndpointState(operator, nil, newConformanceNamespaceSet())
+	matching := &conformanceMatchingClient{nexus: state}
+	ctx := t.Context()
+	spec := &persistencespb.NexusEndpointSpec{Name: "endpoint"}
+
+	created := &nexuspb.Endpoint{Id: "id", Version: 1}
+	operator.EXPECT().CreateNexusEndpoint(ctx, gomock.Any()).Return(&operatorservice.CreateNexusEndpointResponse{Endpoint: created}, nil)
+	_, err := matching.CreateNexusEndpoint(ctx, &matchingservice.CreateNexusEndpointRequest{Spec: spec})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), state.tableVersion)
+
+	updated := &nexuspb.Endpoint{Id: created.Id, Version: 2}
+	operator.EXPECT().UpdateNexusEndpoint(ctx, gomock.Any()).Return(&operatorservice.UpdateNexusEndpointResponse{Endpoint: updated}, nil)
+	update := &matchingservice.UpdateNexusEndpointRequest{Id: created.Id, Version: created.Version, Spec: spec}
+	_, err = matching.UpdateNexusEndpoint(ctx, update)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), state.tableVersion)
+
+	stale := serviceerror.NewFailedPrecondition("stale version")
+	operator.EXPECT().UpdateNexusEndpoint(ctx, gomock.Any()).Return(nil, stale)
+	_, err = matching.UpdateNexusEndpoint(ctx, update)
+	require.ErrorIs(t, err, stale)
+	require.Equal(t, int64(2), state.tableVersion)
+
+	operator.EXPECT().ListNexusEndpoints(ctx, gomock.Any()).Return(&operatorservice.ListNexusEndpointsResponse{
+		Endpoints: []*nexuspb.Endpoint{updated},
+	}, nil)
+	deleteReq := &operatorservice.DeleteNexusEndpointRequest{Id: updated.Id, Version: updated.Version}
+	operator.EXPECT().DeleteNexusEndpoint(ctx, deleteReq).Return(&operatorservice.DeleteNexusEndpointResponse{}, nil)
+	_, err = matching.DeleteNexusEndpoint(ctx, &matchingservice.DeleteNexusEndpointRequest{Id: updated.Id})
+	require.NoError(t, err)
+	require.Equal(t, int64(3), state.tableVersion)
+
+	missing := serviceerror.NewNotFound("missing endpoint")
+	operator.EXPECT().DeleteNexusEndpoint(ctx, deleteReq).Return(nil, missing)
+	_, err = state.DeleteNexusEndpoint(ctx, deleteReq)
+	require.ErrorIs(t, err, missing)
+	require.Equal(t, int64(3), state.tableVersion)
 }
 
 func TestConformanceNexusStatePreservesInternalListContract(t *testing.T) {

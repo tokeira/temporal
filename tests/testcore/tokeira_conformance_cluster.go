@@ -193,7 +193,7 @@ func newConformanceCluster(
 	host.frontend.once.Do(func() {
 		host.frontend.conn = conn
 		host.frontend.frontend = frontendClient
-		host.frontend.operator = operatorClient
+		host.frontend.operator = nexusEndpoints
 		host.frontend.admin = adminClient
 	})
 	host.history.once.Do(func() {
@@ -812,7 +812,7 @@ func sameWorkerDeploymentVersion(left, right *deploymentpb.WorkerDeploymentVersi
 // matching-owner coordination metadata (table version and long-poll notification) lives in-process,
 // because that metadata has no public RPC representation.
 type conformanceNexusEndpointState struct {
-	operator   operatorservice.OperatorServiceClient
+	operatorservice.OperatorServiceClient
 	frontend   workflowservice.WorkflowServiceClient
 	namespaces *conformanceNamespaceSet
 
@@ -827,10 +827,10 @@ func newConformanceNexusEndpointState(
 	namespaces *conformanceNamespaceSet,
 ) *conformanceNexusEndpointState {
 	return &conformanceNexusEndpointState{
-		operator:   operator,
-		frontend:   frontend,
-		namespaces: namespaces,
-		changed:    make(chan struct{}),
+		OperatorServiceClient: operator,
+		frontend:              frontend,
+		namespaces:            namespaces,
+		changed:               make(chan struct{}),
 	}
 }
 
@@ -841,6 +841,44 @@ func (s *conformanceNexusEndpointState) advanceTableVersion() {
 	s.changed = make(chan struct{})
 	s.mu.Unlock()
 	close(changed)
+}
+
+// The endpoint tests write through both OperatorService and the matching adapter.
+// Count each successful write once where the two paths meet.
+func (s *conformanceNexusEndpointState) CreateNexusEndpoint(
+	ctx context.Context,
+	request *operatorservice.CreateNexusEndpointRequest,
+	opts ...grpc.CallOption,
+) (*operatorservice.CreateNexusEndpointResponse, error) {
+	response, err := s.OperatorServiceClient.CreateNexusEndpoint(ctx, request, opts...)
+	if err == nil {
+		s.advanceTableVersion()
+	}
+	return response, err
+}
+
+func (s *conformanceNexusEndpointState) UpdateNexusEndpoint(
+	ctx context.Context,
+	request *operatorservice.UpdateNexusEndpointRequest,
+	opts ...grpc.CallOption,
+) (*operatorservice.UpdateNexusEndpointResponse, error) {
+	response, err := s.OperatorServiceClient.UpdateNexusEndpoint(ctx, request, opts...)
+	if err == nil {
+		s.advanceTableVersion()
+	}
+	return response, err
+}
+
+func (s *conformanceNexusEndpointState) DeleteNexusEndpoint(
+	ctx context.Context,
+	request *operatorservice.DeleteNexusEndpointRequest,
+	opts ...grpc.CallOption,
+) (*operatorservice.DeleteNexusEndpointResponse, error) {
+	response, err := s.OperatorServiceClient.DeleteNexusEndpoint(ctx, request, opts...)
+	if err == nil {
+		s.advanceTableVersion()
+	}
+	return response, err
 }
 
 func (s *conformanceNexusEndpointState) persistenceSpecToAPI(
@@ -963,7 +1001,7 @@ func (s *conformanceNexusEndpointState) listAll(
 	var endpoints []*nexuspb.Endpoint
 	var pageToken []byte
 	for {
-		response, err := s.operator.ListNexusEndpoints(
+		response, err := s.ListNexusEndpoints(
 			ctx,
 			&operatorservice.ListNexusEndpointsRequest{
 				PageSize:      1000,
@@ -1071,7 +1109,7 @@ func (c *conformanceMatchingClient) CreateNexusEndpoint(
 	if err != nil {
 		return nil, err
 	}
-	response, err := c.nexus.operator.CreateNexusEndpoint(
+	response, err := c.nexus.CreateNexusEndpoint(
 		ctx,
 		&operatorservice.CreateNexusEndpointRequest{Spec: spec},
 	)
@@ -1082,7 +1120,6 @@ func (c *conformanceMatchingClient) CreateNexusEndpoint(
 	if err != nil {
 		return nil, err
 	}
-	c.nexus.advanceTableVersion()
 	return &matchingservice.CreateNexusEndpointResponse{Entry: entry}, nil
 }
 
@@ -1095,7 +1132,7 @@ func (c *conformanceMatchingClient) UpdateNexusEndpoint(
 	if err != nil {
 		return nil, err
 	}
-	response, err := c.nexus.operator.UpdateNexusEndpoint(
+	response, err := c.nexus.UpdateNexusEndpoint(
 		ctx,
 		&operatorservice.UpdateNexusEndpointRequest{
 			Id:      request.GetId(),
@@ -1110,7 +1147,6 @@ func (c *conformanceMatchingClient) UpdateNexusEndpoint(
 	if err != nil {
 		return nil, err
 	}
-	c.nexus.advanceTableVersion()
 	return &matchingservice.UpdateNexusEndpointResponse{Entry: entry}, nil
 }
 
@@ -1136,14 +1172,13 @@ func (c *conformanceMatchingClient) DeleteNexusEndpoint(
 			request.GetId(),
 		)
 	}
-	_, err = c.nexus.operator.DeleteNexusEndpoint(
+	_, err = c.nexus.DeleteNexusEndpoint(
 		ctx,
 		&operatorservice.DeleteNexusEndpointRequest{Id: request.GetId(), Version: version},
 	)
 	if err != nil {
 		return nil, err
 	}
-	c.nexus.advanceTableVersion()
 	return &matchingservice.DeleteNexusEndpointResponse{}, nil
 }
 
@@ -1184,7 +1219,7 @@ func (m *conformanceNexusEndpointManager) GetNexusEndpoint(
 	ctx context.Context,
 	request *persistence.GetNexusEndpointRequest,
 ) (*persistencespb.NexusEndpointEntry, error) {
-	response, err := m.state.operator.GetNexusEndpoint(
+	response, err := m.state.GetNexusEndpoint(
 		ctx,
 		&operatorservice.GetNexusEndpointRequest{Id: request.ID},
 	)

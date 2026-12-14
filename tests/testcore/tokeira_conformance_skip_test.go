@@ -945,10 +945,214 @@ func TestConformanceSkipRegexp_UnknownEntrypointIsEmpty(t *testing.T) {
 	}
 }
 
-func TestConformanceSkipRegexp_CallbacksRemainActive(t *testing.T) {
+func TestConformanceSkipRegexp_Nexus(t *testing.T) {
+	check := func(name string, wantSkip bool) {
+		t.Helper()
+		suite, _, _ := strings.Cut(name, "/")
+		if _, skipped := conformanceSkipReason(name); skipped != wantSkip {
+			t.Errorf("registry classification for %s: skipped=%v, want %v", name, skipped, wantSkip)
+		}
+		if skipped := matchesSkip(t, ConformanceSkipRegexp(suite), name); skipped != wantSkip {
+			t.Errorf("runner classification for %s: skipped=%v, want %v", name, skipped, wantSkip)
+		}
+	}
+
+	for _, suite := range []string{"TestNexusWorkflowTestSuiteHSM", "TestNexusWorkflowTestSuiteCHASM"} {
+		check(suite, false)
+		check(suite+"/TestNexusOperationSystemEndpoint", true)
+		// The CHASM entrypoint skips these methods before they create an environment.
+		for _, method := range []string{
+			"TestNexusOperationCancellationCrossTree",
+			"TestNexusOperationCancellationBufferedCrossTree",
+			"TestNexusOperationAsyncCompletionAfterFrameworkFlip",
+			"TestNexusOperationSurvivesResetCrossTree",
+		} {
+			check(suite+"/"+method, suite == "TestNexusWorkflowTestSuiteHSM")
+		}
+		for _, method := range []string{
+			"TestNexusOperationCancelation",
+			"TestNexusOperationCallerMetrics",
+			"TestNexusOperationStartsStandaloneActivityBidirectionalLinks",
+			"TestNexusOperationSyncCompletion_LargePayload",
+			"TestNexusOperationAsyncCompletionBeforeStart",
+			"TestNexusOperationAsyncFailure",
+			"TestNexusOperationCancelBeforeStarted_CancelationEventuallyDelivered",
+			"TestNexusOperationAsyncCompletionAfterReset",
+			"TestNexusAsyncOperationWithNilIO",
+			"TestNexusSyncOperationErrorRehydration",
+			"TestNexusAsyncOperationErrorRehydration",
+			"TestNexusCallbackAfterCallerComplete",
+			"TestNexusOperationSyncNexusFailure",
+			"TestNexusAsyncOperationWithMultipleCallers",
+			"TestNexusOperationScheduleToCloseTimeout",
+			"TestNexusOperationScheduleToStartTimeout",
+			"TestNexusOperationStartToCloseTimeout",
+		} {
+			check(suite+"/"+method, false)
+		}
+	}
+
 	for _, suite := range []string{"TestCallbacksSuiteCHASM", "TestCallbacksSuiteHSM"} {
-		if got := ConformanceSkipRegexp(suite); got != "" {
-			t.Errorf("%s must run at the v1.32 stock gate, got %q", suite, got)
+		check(suite, false)
+		check(suite+"/TestScheduledCallbackTokenMigration_LegacyWriteEnvelopeRead", true)
+		for _, method := range []string{
+			"TestWorkflowCallbacks_InvalidArgument",
+			"TestWorkflowNexusCallbacks_CarriedOver",
+			"TestNexusResetWorkflowWithCallback",
+			"TestNexusResetWorkflowWithCallback_ResetToNotBaseRun",
+		} {
+			check(suite+"/"+method, false)
+		}
+	}
+
+	for _, name := range []string{
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateAsyncAttachedNexusOperation",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateNoCallbackAttachedOnAlreadyCompletedUpdate",
+		"TestNexusWorkflowUpdateTestSuite/TestDescribeWorkflowShowsUpdateCallbacks",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateCallbackAfterResetInflightUpdate",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateCallbackAfterResetRejectedUpdate",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateCallbackOnWorkflowTerminate",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateCallbackOnWorkflowComplete",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateCallbackOnWorkflowContinueAsNew",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateCallbackOnWorkflowFailedWithRetry",
+		"TestUpdateWorkflowSdkSuite/TestUpdateSameRequestIDDeduplicatesCallbacks",
+	} {
+		check(name, true)
+	}
+
+	for _, suite := range []string{"TestNexusApiTestSuiteWithLegacyErrorPaths", "TestNexusApiTestSuiteWithTemporalFailures"} {
+		check(suite, false)
+		for _, method := range []string{
+			"TestNexusStartOperation_Outcomes",
+			"TestNexusStartOperation_Claims",
+			"TestNexusCancelOperation_Outcomes",
+			"TestNexusClientNameMetricPropagation",
+		} {
+			check(suite+"/"+method, false)
+		}
+	}
+
+	for _, name := range []string{
+		"TestNexusEndpointsCommonSuite",
+		"TestNexusEndpointsCommonSuite/TestListOrdering",
+		"TestNexusEndpointsMatchingSuite",
+		"TestNexusEndpointsMatchingSuite/TestCreate",
+		"TestNexusEndpointsMatchingSuite/TestUpdate",
+		"TestNexusEndpointsMatchingSuite/TestDelete",
+		"TestNexusEndpointsMatchingSuite/TestList",
+		"TestNexusWorkflowUpdateTestSuite",
+		"TestUpdateWorkflowSdkSuite",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateAsyncNexusOperation",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateCallbackAfterResetCompletedUpdate",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateSyncReturnForCompletedWorkflow",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateCallbackOnFailedUpdate",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateCallbackOnRejectedUpdate",
+		"TestNexusWorkflowUpdateTestSuite/TestWorkflowUpdateRequestIDInAcceptedEvent",
+		"TestUpdateWorkflowSdkSuite/TestTerminateWorkflowAfterUpdateAdmitted",
+		"TestUpdateWorkflowSdkSuite/TestTimeoutWorkflowAfterUpdateAccepted",
+		"TestUpdateWorkflowSdkSuite/TestTerminateWorkflowAfterUpdateAccepted",
+		"TestUpdateWorkflowSdkSuite/TestContinueAsNewAfterUpdateAdmitted",
+		"TestUpdateWorkflowSdkSuite/TestTimeoutWithRetryAfterUpdateAdmitted",
+	} {
+		check(name, false)
+	}
+
+	for _, suite := range []string{
+		"TestCallbacksMigrationSuite",
+		"TestNexusEndpointsOperatorSuite",
+		"TestNexusAPIValidationTestSuite",
+		"TestSignalWithStartFromWorkflowTestSuite",
+		"TestLinksTestSuite",
+	} {
+		if pattern := ConformanceSkipRegexp(suite); pattern != "" {
+			t.Errorf("expected no exclusions for %s, got %q", suite, pattern)
+		}
+	}
+}
+
+func TestConformanceSkipRegexp_StandaloneNexus(t *testing.T) {
+	const suite = "TestNexusStandaloneTestSuite"
+	pattern := ConformanceSkipRegexp(suite)
+	for _, leaf := range []string{
+		"TestListStandaloneNexusOperation/ListAndVerifyFields",
+		"TestListStandaloneNexusOperation/ListWithCustomSearchAttributes",
+		"TestListStandaloneNexusOperation/QueryByMultipleFields",
+		"TestListStandaloneNexusOperation/QueryBySupportedSearchAttributes",
+		"TestListStandaloneNexusOperation/PageSizeCapping",
+		"TestListStandaloneNexusOperation/InvalidQuery",
+		"TestListStandaloneNexusOperation/InvalidSearchAttribute",
+		"TestCountStandaloneNexusOperation/CountByOperationID",
+		"TestCountStandaloneNexusOperation/CountByEndpoint",
+		"TestCountStandaloneNexusOperation/CountByExecutionStatus",
+		"TestCountStandaloneNexusOperation/GroupByExecutionStatus",
+		"TestCountStandaloneNexusOperation/CountByCustomSearchAttribute",
+		"TestCountStandaloneNexusOperation/GroupByUnsupportedField",
+		"TestCountStandaloneNexusOperation/InvalidQuery",
+		"TestCountStandaloneNexusOperation/InvalidSearchAttribute",
+	} {
+		name := suite + "/" + leaf
+		if _, ok := conformanceSkipReason(name); !ok || !matchesSkip(t, pattern, name) {
+			t.Errorf("expected %q in the registry and runner exclusions", name)
+		}
+	}
+
+	// List and count set the runner's skip depth. NewEnv enforces the other methods.
+	for _, method := range []string{
+		"TestStartStandaloneNexusOperation",
+		"TestDescribeStandaloneNexusOperation",
+		"TestStandaloneNexusOperationCancel",
+		"TestTerminateStandaloneNexusOperation",
+		"TestDeleteStandaloneNexusOperation",
+		"TestStandaloneNexusOperationPoll",
+		"TestAsyncCompletionIgnoresExecutionTransitionInCallbackToken",
+		"TestStandaloneNexusOperationPoll/NamespaceNotFound",
+	} {
+		if _, ok := conformanceSkipReason(suite + "/" + method); !ok {
+			t.Errorf("expected NewEnv to exclude %q", method)
+		}
+	}
+	for _, method := range []string{"TestListStandaloneNexusOperation", "TestCountStandaloneNexusOperation"} {
+		name := suite + "/" + method + "/NamespaceNotFound"
+		if _, ok := conformanceSkipReason(name); ok || matchesSkip(t, pattern, name) {
+			t.Errorf("namespace lookup must remain active for %q", name)
+		}
+	}
+}
+
+func TestConformanceSkipRegexp_AdminRefreshAndScheduleRollout(t *testing.T) {
+	const suite = "TestAdminBatchRefreshWorkflowTasksTestSuite"
+	pattern := ConformanceSkipRegexp(suite)
+	if _, ok := conformanceSkipReason(suite); ok {
+		t.Errorf("did not expect %q in the skip registry", suite)
+	}
+	for _, method := range []string{
+		"TestStartAdminBatchOperation_RefreshWorkflowTasks_Success",
+		"TestStartAdminBatchOperation_RefreshWorkflowTasks_WithVisibilityQuery",
+		"TestStartAdminBatchOperation_InvalidArgument_NoOperation",
+		"TestStartAdminBatchOperation_InvalidArgument_NoNamespace",
+		"TestStartAdminBatchOperation_InvalidArgument_NoJobId",
+		"TestStartAdminBatchOperation_InvalidArgument_NoExecutionsOrQuery",
+		"TestStartAdminBatchOperation_0_SeparateLimitFromFrontendBatchOperation",
+	} {
+		name := suite + "/" + method
+		if _, ok := conformanceSkipReason(name); !ok || !matchesSkip(t, pattern, name) {
+			t.Errorf("expected %q in the registry and runner exclusions", name)
+		}
+	}
+
+	const rollout = "TestScheduleCreationRolloutPercent"
+	if _, ok := conformanceSkipReason(rollout); !ok || !matchesSkip(t, ConformanceSkipRegexp(rollout), rollout) {
+		t.Errorf("expected standalone test %q to be skipped", rollout)
+	}
+	for _, name := range []string{
+		"TestWorkflowAPIBatchSignalClientTestSuite/TestWorkflowBatchSignal_SeparateJobsNotDeduped",
+		"TestScheduleNextActionTimeVisibility",
+		"TestScheduleCHASM/TestBasics",
+		"TestScheduleV1/TestBasics",
+	} {
+		entrypoint, _, _ := strings.Cut(name, "/")
+		if _, ok := conformanceSkipReason(name); ok || matchesSkip(t, ConformanceSkipRegexp(entrypoint), name) {
+			t.Errorf("expected %q to remain active", name)
 		}
 	}
 }

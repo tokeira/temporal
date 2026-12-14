@@ -2,6 +2,7 @@ package testcore
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -9,9 +10,86 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	chasmnexus "go.temporal.io/server/chasm/lib/nexusoperation"
 	"go.temporal.io/server/common/metrics"
 	"go.temporal.io/server/common/metrics/metricstest"
 )
+
+func TestConformanceNexusMetricBridge(t *testing.T) {
+	namespaces := newConformanceNamespaceSet()
+	namespaces.add("test-ns")
+	edge := map[string]string{
+		"namespace": "test-ns", "service_name": "frontend", "nexus_endpoint": "endpoint",
+		"method": "StartNexusOperation", "outcome": "handler_error:INTERNAL",
+	}
+	caller := map[string]string{
+		"namespace": "test-ns", "service_name": "history", "nexus_endpoint": "endpoint",
+		"workflowType": "NexusCallerMetricsWorkflow",
+	}
+	timeout := maps.Clone(caller)
+	timeout["timeout_type"] = "ScheduleToClose"
+	closed := maps.Clone(caller)
+	closed["outcome"] = "succeeded"
+	for _, tc := range []struct {
+		sample string
+		metric string
+		labels map[string]string
+	}{
+		{"tokeira_edge_nexus_requests_total", metrics.NexusRequests.Name(), edge},
+		{"tokeira_edge_nexus_latency_seconds_count", metrics.NexusLatency.Name(), edge},
+		{"tokeira_edge_nexus_request_errors_total", metrics.NexusRequestErrors.Name(), edge},
+		{"tokeira_runtime_nexus_operation_success_total", chasmnexus.NexusOperationSuccessCount.Name(), caller},
+		{"tokeira_runtime_nexus_operation_fail_total", chasmnexus.NexusOperationFailedCount.Name(), caller},
+		{"tokeira_runtime_nexus_operation_cancel_total", chasmnexus.NexusOperationCancelCount.Name(), caller},
+		{"tokeira_runtime_nexus_operation_timeout_total", chasmnexus.NexusOperationTimeoutCount.Name(), timeout},
+		{"tokeira_runtime_nexus_operation_schedule_to_close_latency_seconds_count", chasmnexus.NexusOperationScheduleToCloseLatency.Name(), closed},
+		{"tokeira_runtime_nexus_operation_schedule_to_start_latency_seconds_count", chasmnexus.NexusOperationScheduleToStartLatency.Name(), caller},
+		{"tokeira_runtime_nexus_operation_start_to_close_latency_seconds_count", chasmnexus.NexusOperationStartToCloseLatency.Name(), closed},
+	} {
+		t.Run(tc.metric, func(t *testing.T) {
+			key := seriesKey(tc.sample, tc.labels)
+			other := maps.Clone(tc.labels)
+			other["nexus_endpoint"] = "other"
+			otherKey := seriesKey(tc.sample, other)
+			baseline := map[string]scrapedCounter{key: {value: 3}, otherKey: {value: 7}}
+			final := map[string]scrapedCounter{
+				key:      {temporalName: tokeiraMetricRename[tc.sample], labels: maps.Clone(tc.labels), value: 5},
+				otherKey: {temporalName: tokeiraMetricRename[tc.sample], labels: other, value: 1},
+			}
+			recordings := synthesizeDelta(baseline, final, namespaces)[tc.metric]
+			require.Len(t, recordings, 2)
+			for _, recording := range recordings {
+				require.Equal(t, int64(1), recording.Value)
+				require.Equal(t, tc.labels, recording.Tags)
+			}
+			require.Empty(t, synthesizeDelta(final, final, namespaces))
+		})
+	}
+}
+
+func TestConformanceNexusMetricBridgeNamespaceNotFound(t *testing.T) {
+	namespaces := newConformanceNamespaceSet()
+	namespaces.add("test-ns")
+	final := map[string]scrapedCounter{}
+	for _, line := range []string{
+		`tokeira_edge_nexus_requests_total{namespace="namespace not/found",method="StartNexusOperation",outcome="namespace_not_found",nexus_endpoint="_unknown_",service_name="frontend"} 1`,
+		`tokeira_edge_nexus_requests_total{namespace="other",method="StartNexusOperation",outcome="sync_success",nexus_endpoint="endpoint",service_name="frontend"} 1`,
+		`tokeira_edge_nexus_request_errors_total{namespace="other",method="CancelNexusOperation",outcome="handler_timeout",nexus_endpoint="endpoint",service_name="frontend"} 1`,
+	} {
+		name, labels, value, ok := parsePromCounterLine(line)
+		require.True(t, ok)
+		final[seriesKey(name, labels)] = scrapedCounter{temporalName: tokeiraMetricRename[name], labels: labels, value: value}
+	}
+	snap := synthesizeDelta(nil, final, namespaces)
+	require.Len(t, snap, 1)
+	requests := snap[metrics.NexusRequests.Name()]
+	require.Len(t, requests, 1)
+	require.Equal(t, int64(1), requests[0].Value)
+	require.Equal(t, map[string]string{
+		"namespace": "namespace not/found", "method": "StartNexusOperation", "outcome": "namespace_not_found",
+		"nexus_endpoint": "_unknown_", "service_name": "frontend",
+	}, requests[0].Tags)
+}
 
 func TestTokeiraActivityMetricBridge(t *testing.T) {
 	for _, tc := range []struct {
