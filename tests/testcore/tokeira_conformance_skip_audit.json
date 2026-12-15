@@ -1635,6 +1635,20 @@
           "previous_name": null,
           "action": "add",
           "current_names": [
+            "TestVersioning3FunctionalSuite/TestChildWorkflowExplicitPinnedOverrideTakesPrecedence",
+            "TestVersioning3FunctionalSuite/TestChildWorkflowExplicitPinnedOverrideTakesPrecedenceCrossTaskQueue",
+            "TestVersioning3FunctionalSuite/TestChildWorkflowExplicitPinnedOverrideTakesPrecedenceOverAutoUpgradeParent",
+            "TestVersioning3FunctionalSuite/TestChildWorkflowInvalidPinnedOverrideRecordsFailedEvent",
+            "TestVersioning3FunctionalSuite/TestChildWorkflowMalformedPinnedOverrideFailsWorkflowTask",
+            "TestVersioning3FunctionalSuite/TestPinnedCaN_ResetByBuildIDAfterRollback"
+          ],
+          "reason": "Each installs routing through the internal MatchingService.SyncDeploymentUserData before the workflow under test starts. These topology mutations have no public API equivalent.",
+          "source": "tests/versioning_3_test.go:1899-1950, 2149-2165, 2225-2239, 5179-5205; tests/versioning_test_env.go:544-612 @ v1.32.0"
+        },
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
             "TestVersioning3FunctionalSuite/TestPinnedCaN_FailedTransientNotificationRefiresDespiteStaleMatching",
             "TestVersioning3FunctionalSuite/TestStalePartition_RevisionSuppressesTrampolining"
           ],

@@ -35,8 +35,10 @@ import (
 	"go.temporal.io/server/common/testing/mockapi/operatorservicemock/v1"
 	"go.uber.org/mock/gomock"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -308,6 +310,20 @@ type conformanceMatchingFrontend struct {
 	describeTaskQueueResponse *workflowservice.DescribeTaskQueueResponse
 	describeTaskQueueRequest  *workflowservice.DescribeTaskQueueRequest
 	describeTaskQueueCalls    int
+	deploymentResponse        *workflowservice.DescribeWorkerDeploymentResponse
+	deploymentCalls           int
+}
+
+func (f *conformanceMatchingFrontend) DescribeWorkerDeployment(
+	_ context.Context,
+	_ *workflowservice.DescribeWorkerDeploymentRequest,
+	_ ...grpc.CallOption,
+) (*workflowservice.DescribeWorkerDeploymentResponse, error) {
+	f.deploymentCalls++
+	if f.deploymentResponse == nil {
+		return nil, status.Error(codes.NotFound, "deployment not found")
+	}
+	return f.deploymentResponse, nil
 }
 
 func (f *conformanceMatchingFrontend) DescribeWorkerDeploymentVersion(
@@ -398,12 +414,29 @@ func TestConformanceMatchingClientProjectsTaskQueueLocalUserData(t *testing.T) {
 					DeploymentName: "deployment",
 					BuildId:        "inactive-build",
 				}},
+				{DeploymentOptions: &deploymentpb.WorkerDeploymentOptions{
+					DeploymentName: "deployment",
+					BuildId:        "draining-build",
+				}},
 			},
 			VersioningInfo: &taskqueuepb.TaskQueueVersioningInfo{
 				CurrentDeploymentVersion: current,
 				RampingDeploymentVersion: ramping,
 				RampingVersionPercentage: 25,
 				UpdateTime:               updateTime,
+			},
+		},
+		deploymentResponse: &workflowservice.DescribeWorkerDeploymentResponse{
+			WorkerDeploymentInfo: &deploymentpb.WorkerDeploymentInfo{
+				VersionSummaries: []*deploymentpb.WorkerDeploymentInfo_WorkerDeploymentVersionSummary{
+					{
+						DeploymentVersion: &deploymentpb.WorkerDeploymentVersion{
+							DeploymentName: "deployment",
+							BuildId:        "draining-build",
+						},
+						Status: enumspb.WORKER_DEPLOYMENT_VERSION_STATUS_DRAINING,
+					},
+				},
 			},
 		},
 	}
@@ -425,7 +458,9 @@ func TestConformanceMatchingClientProjectsTaskQueueLocalUserData(t *testing.T) {
 
 	data := response.GetUserData().GetData().GetPerType()[int32(enumspb.TASK_QUEUE_TYPE_WORKFLOW)].
 		GetDeploymentData().GetDeploymentsData()["deployment"]
+	require.Equal(t, 1, frontend.deploymentCalls)
 	require.Equal(t, enumspb.WORKER_DEPLOYMENT_VERSION_STATUS_INACTIVE, data.GetVersions()["inactive-build"].GetStatus())
+	require.Equal(t, enumspb.WORKER_DEPLOYMENT_VERSION_STATUS_DRAINING, data.GetVersions()["draining-build"].GetStatus())
 	require.Equal(t, enumspb.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT, data.GetVersions()["current-build"].GetStatus())
 	require.Equal(t, enumspb.WORKER_DEPLOYMENT_VERSION_STATUS_RAMPING, data.GetVersions()["ramping-build"].GetStatus())
 	require.Equal(t, current, data.GetRoutingConfig().GetCurrentDeploymentVersion())

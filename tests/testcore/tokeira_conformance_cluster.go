@@ -702,6 +702,24 @@ func (c *conformanceMatchingClient) CheckTaskQueueVersionMembership(
 	return &matchingservice.CheckTaskQueueVersionMembershipResponse{}, nil
 }
 
+// SyncDeploymentUserData installs worker-deployment routing straight into matching's
+// task-queue user data. Tokeira derives that routing from its deployment registry and serves
+// no equivalent public write, so the adapter refuses the call. Answering Unimplemented, rather
+// than leaving the embedded nil client to dereference, fails only the calling test: a panic
+// would end its whole suite and hide every later method's outcome. Tests that need this call
+// are skipped by name in tokeira_conformance_skip.go.
+// (tests/versioning_test_env.go:544-612; service/matching/handler.go:441 @ v1.32.0)
+func (c *conformanceMatchingClient) SyncDeploymentUserData(
+	_ context.Context,
+	_ *matchingservice.SyncDeploymentUserDataRequest,
+	_ ...grpc.CallOption,
+) (*matchingservice.SyncDeploymentUserDataResponse, error) {
+	return nil, status.Error(
+		codes.Unimplemented,
+		"tokeira conformance: SyncDeploymentUserData writes internal matching routing state with no public API equivalent",
+	)
+}
+
 func (c *conformanceMatchingClient) GetTaskQueueUserData(
 	ctx context.Context,
 	request *matchingservice.GetTaskQueueUserDataRequest,
@@ -756,6 +774,40 @@ func (c *conformanceMatchingClient) GetTaskQueueUserData(
 			RampingVersionPercentageChangedTime: versioningInfo.GetUpdateTime(),
 		}
 	}
+	// A version that neither the current nor the ramping route names still has a lifecycle
+	// status in matching's user data: the deployment workflow syncs DRAINING and DRAINED to
+	// every task queue the version serves (service/worker/workerdeployment/version_workflow.go:953,
+	// 1011-1030 @ v1.32.0). The public task-queue view carries only the routing, so read each touched
+	// deployment's version summaries once, rather than reporting every other version INACTIVE.
+	summaryStatuses := make(map[string]map[string]enumspb.WorkerDeploymentVersionStatus)
+	var summaryErr error
+	summaryStatus := func(version *deploymentpb.WorkerDeploymentVersion) enumspb.WorkerDeploymentVersionStatus {
+		statuses, ok := summaryStatuses[version.GetDeploymentName()]
+		if !ok {
+			statuses = make(map[string]enumspb.WorkerDeploymentVersionStatus)
+			summaryStatuses[version.GetDeploymentName()] = statuses
+			described, err := c.frontend.DescribeWorkerDeployment(
+				ctx,
+				&workflowservice.DescribeWorkerDeploymentRequest{
+					Namespace:      namespace,
+					DeploymentName: version.GetDeploymentName(),
+				},
+			)
+			if err != nil {
+				if status.Code(err) != codes.NotFound && summaryErr == nil {
+					summaryErr = err
+				}
+				return enumspb.WORKER_DEPLOYMENT_VERSION_STATUS_INACTIVE
+			}
+			for _, summary := range described.GetWorkerDeploymentInfo().GetVersionSummaries() {
+				statuses[summary.GetDeploymentVersion().GetBuildId()] = summary.GetStatus()
+			}
+		}
+		if versionStatus, found := statuses[version.GetBuildId()]; found {
+			return versionStatus
+		}
+		return enumspb.WORKER_DEPLOYMENT_VERSION_STATUS_INACTIVE
+	}
 	upsertVersion := func(version *deploymentpb.WorkerDeploymentVersion) {
 		if version == nil || version.GetDeploymentName() == "" || version.GetBuildId() == "" {
 			return
@@ -768,13 +820,13 @@ func (c *conformanceMatchingClient) GetTaskQueueUserData(
 			}
 			deploymentData.DeploymentsData[version.GetDeploymentName()] = entry
 		}
-		versionData := &deploymentspb.WorkerDeploymentVersionData{
-			Status: enumspb.WORKER_DEPLOYMENT_VERSION_STATUS_INACTIVE,
-		}
+		versionData := &deploymentspb.WorkerDeploymentVersionData{}
 		if sameWorkerDeploymentVersion(version, versioningInfo.GetCurrentDeploymentVersion()) {
 			versionData.Status = enumspb.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT
 		} else if sameWorkerDeploymentVersion(version, versioningInfo.GetRampingDeploymentVersion()) {
 			versionData.Status = enumspb.WORKER_DEPLOYMENT_VERSION_STATUS_RAMPING
+		} else {
+			versionData.Status = summaryStatus(version)
 		}
 		entry.Versions[version.GetBuildId()] = versionData
 	}
@@ -789,6 +841,9 @@ func (c *conformanceMatchingClient) GetTaskQueueUserData(
 	// poller list. This matches the task-queue-local persistence view the corpus observes.
 	upsertVersion(versioningInfo.GetCurrentDeploymentVersion())
 	upsertVersion(versioningInfo.GetRampingDeploymentVersion())
+	if summaryErr != nil {
+		return nil, summaryErr
+	}
 
 	return &matchingservice.GetTaskQueueUserDataResponse{
 		UserData: &persistencespb.VersionedTaskQueueUserData{
