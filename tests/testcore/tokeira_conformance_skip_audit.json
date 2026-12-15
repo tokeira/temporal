@@ -1615,6 +1615,42 @@
           "source": "tests/schedule_test.go:4773-4781, 4813-4826; tests/testcore/test_cluster.go:433-435; tests/testcore/clients.go:130-144; tests/testcore/tokeira_conformance_cluster.go:199-201 @ v1.32.0"
         }
       ]
+    },
+    {
+      "decision_date": "2026-12-15",
+      "engine_commit": "f9836485ef5e5fcd6b8300a528ec13d462232828",
+      "previous_fork_commit": "9a1cd5eae39ff9187fe87839d682b9448fdfc3d4",
+      "entries": [
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestVersioning3FunctionalSuite/TestChildWorkflowExplicitAutoUpgradeOverrideTakesPrecedence",
+            "TestVersioning3OneTimeOverrideFunctionalSuite/TestChildWorkflowExplicitOverrideRoutesToTargetAndClears"
+          ],
+          "reason": "Both install routing revisions through the internal MatchingService.SyncDeploymentUserData before the child or parent starts. These topology mutations have no public API equivalent; the engine covers explicit child overrides through public calls instead.",
+          "source": "tests/versioning_3_test.go:2072-2093; tests/versioning_3_one_time_override_test.go:52-62; tests/versioning_test_env.go:544-612 @ v1.32.0"
+        },
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestVersioning3FunctionalSuite/TestPinnedCaN_FailedTransientNotificationRefiresDespiteStaleMatching",
+            "TestVersioning3FunctionalSuite/TestStalePartition_RevisionSuppressesTrampolining"
+          ],
+          "reason": "Both roll the task queue back to routing revision zero through rollbackTaskQueueToVersion, which sets the internal MatchingIgnoreRoutingConfigRevisionCheck hook. An ordinary routing update accepts only a higher revision, so no public request produces this state.",
+          "source": "tests/versioning_3_test.go:5041-5160, 5679-5761; tests/versioning_test_env.go:618-645; service/matching/matching_engine.go:2314-2323 @ v1.32.0"
+        },
+        {
+          "previous_name": null,
+          "action": "add",
+          "current_names": [
+            "TestVersioningFunctionalSuite"
+          ],
+          "reason": "The suite's setup enables the deprecated worker-versioning data and rule APIs, which are false by default. The compatibility scope keeps the stock rejection for them.",
+          "source": "tests/versioning_test.go:54-64; common/dynamicconfig/constants.go:1159-1173 @ v1.32.0"
+        }
+      ]
     }
   ]
 }
